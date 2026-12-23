@@ -10,7 +10,7 @@ const black = h => h.m <= 2;
 export const bookShort = b => BOOKS[b]?.sh || A.book(b)?.t || 'كتاب';
 const src = a => a.b ? `${esc(bookShort(a.b[0]))} ص ${ar(a.b[1])}` : '';
 
-export const top = (t, right = '') => { const n = A.today(); return `<header class="tp">${scene(n.part, { black: black(n.cur) })}<div class="ov"></div><div class="tb"><button data-do="back" aria-label="رجوع">${ico('back', 24, 2)}</button><b>${esc(t)}</b>${right || '<i></i>'}</div></header>`; };
+export const top = (t, right = '') => { const n = A.today(); return `<header class="tp">${scene(n.part, { black: black(n.cur) })}<div class="ov"></div><div class="tb"><button data-do="back" aria-label="رجوع">${ico('back', 24, 2)}</button><b class="${t.length > 21 ? 'l2' : ''}">${esc(t)}</b>${right || '<i></i>'}</div></header>`; };
 export const nav = k => `<nav class="nv">${[['home', 'اليوم', '/'], ['book', 'الكتب', '/lib'], ['beads', 'المستحبات', '/acts'], ['cal', 'التقويم', '/cal']].map((x, i) => `<button class="${i === k ? 'on' : ''}" data-go="${x[2]}" ${i === k ? 'aria-current="page"' : ''}>${ico(x[0], 23)}<span>${x[1]}</span></button>`).join('')}</nav>`;
 const tb = (i, d, l) => `<button ${d} aria-label="${l}">${ico(i, 22)}</button>`;
 

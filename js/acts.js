@@ -29,7 +29,7 @@ export const dayFor = (a, n) => a.w === 'm' && n.night && n.hn.m !== n.h.m ? n.n
 export function state(a, day, { sl, p, h } = {}) {
   if (a.w === 'p') { const v = S.count(day, `${a.id}@${p}`); return { key: `${a.id}@${p}`, v, n: a.n || 1, ok: v >= (a.n || 1) }; }
   const key = keyOf(a, sl), v = S.count(day, key);
-  if (a.w === 'm' && a.per !== 'day') { h = h || T.hijri(day); const t = inMonth(a.id, h); if (a.tally) return { key, v: t, d: v, n: 0, ok: v > 0, tally: 1 }; return { key, v: t, d: v, n: a.n, ok: t >= a.n, month: 1 }; }
+  if (a.w === 'm' && a.per !== 'day') { h = h || T.hijri(day); const t = inMonth(a.id, h); if (a.tally) return { key, v: t, d: v, n: 0, ok: v > 0, tally: 1 }; return { key, v: t, d: v, n: a.n || 1, ok: t >= (a.n || 1), month: 1 }; }
   return { key, v, n: a.n || 1, ok: v >= (a.n || 1) };
 }
 
