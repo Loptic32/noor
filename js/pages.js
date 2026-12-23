@@ -1,0 +1,229 @@
+// صفحات الأعمال كلها
+import * as S from './store.js'; import * as T from './time.js'; import * as A from './acts.js'; import { MONTHS } from '../data/events.js'; import { BOOKS } from '../data/books.js';
+import { esc, $, $$, ico, star, pinIco, frame, scene, arch, head, ring, toast, sheet, confirmBox, askNumber, kh } from './ui.js';
+const { ar, N, add: plus } = T;
+export const H = {};                                             // الأفعال: data-do
+const q = o => { const s = Object.entries(o).filter(e => e[1] != null && e[1] !== '').map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&'); return s ? '?' + s : ''; };
+export const go = (h, rep) => { if (rep) { history.replaceState(history.state, '', '#' + h); dispatchEvent(new HashChangeEvent('hashchange')); } else location.hash = h; };
+export const owner = () => S.get('l/role', 'owner') === 'owner';
+const black = h => h.m <= 2;
+export const bookShort = b => BOOKS[b]?.sh || A.book(b)?.t || 'كتاب';
+const src = a => a.b ? `${esc(bookShort(a.b[0]))} ص ${ar(a.b[1])}` : '';
+
+export const top = (t, right = '') => { const n = A.today(); return `<header class="tp">${scene(n.part, { black: black(n.cur) })}<div class="ov"></div><div class="tb"><button data-do="back" aria-label="رجوع">${ico('back', 24, 2)}</button><b>${esc(t)}</b>${right || '<i></i>'}</div></header>`; };
+export const nav = k => `<nav class="nv">${[['home', 'اليوم', '/'], ['book', 'الكتب', '/lib'], ['beads', 'المستحبات', '/acts'], ['cal', 'التقويم', '/cal']].map((x, i) => `<button class="${i === k ? 'on' : ''}" data-go="${x[2]}" ${i === k ? 'aria-current="page"' : ''}>${ico(x[0], 23)}<span>${x[1]}</span></button>`).join('')}</nav>`;
+const tb = (i, d, l) => `<button ${d} aria-label="${l}">${ico(i, 22)}</button>`;
+
+// ---------- سطر العمل
+const seen = {};                                                  // عرض المزيد مفتوح؟
+export const dataOf = (a, c) => `data-id="${a.id}" data-day="${c.day}"${c.sl && a.sl ? ` data-sl="${c.sl}"` : ''}${c.p ? ` data-p="${c.p}"` : ''}${c.tot ? ` data-tot="${c.tot}"` : ''}`;
+export function row(a, c) {
+  const s = A.state(a, c.day, c), d = dataOf(a, c), url = `/act/${a.id}${q({ day: c.link === false ? '' : c.day, sl: a.sl && c.sl, p: c.p })}`, big = !s.tally && s.n >= 10 && !a.parts, ro = c.ro;
+  const sub = s.tally ? `${s.v ? `${a.tally} ${T.ar(s.v)} ${s.v > 2 && s.v < 11 ? 'أيام' : 'يوم'}` : a.s || src(a)}` : s.n > 1 ? `<em>${N(s.v)}</em> من ${N(s.n)}${a.u ? ' ' + a.u : ''}` : esc(a.s || src(a) || (a.wd && a.wd.length < 7 ? a.wd.map(x => T.WD[x]).join('، ') : ''));
+  const lead = big ? `<button class="ck0" data-go="${url}" tabindex="-1" aria-hidden="true">${ring(s.v / s.n)}</button>` : ro ? `<span class="ck0">${star(32, s.ok)}</span>` : `<button class="ck0" data-do="tick" ${d} aria-pressed="${s.ok}" aria-label="${s.ok ? 'خلص' : 'علّم إنه خلص'}: ${esc(a.t)}">${star(32, s.ok)}</button>`;
+  const inc = !ro && (s.n > 1 && !a.parts && (!s.ok || big) || s.tally && !s.ok) ? `<button class="pl" data-do="inc" ${d} aria-label="زيد واحد: ${esc(a.t)}">+١</button>` : '';
+  const pin = c.pin ? `<button class="pnb" data-do="pin" data-id="${a.id}" aria-pressed="${A.pinned(a.id)}" aria-label="ثبّت: ${esc(a.t)}">${pinIco(A.pinned(a.id))}</button>` : '';
+  return `<div class="rw ${s.ok ? 'dn' : ''}">${lead}<button class="tx" data-go="${url}"><b>${esc(a.t)}</b><small>${sub}</small></button>${inc}${pin}</div>`;
+}
+export function lst(k, a, c, empty) {
+  if (!a.length) return `<div class="cd ls"><div class="emp">${empty || 'ما في أعمال هني.'}</div></div>`;
+  const l = A.sort(a, x => A.state(x, c.day, c).ok), op = seen[k] || c.full, m = l.length - 2;
+  return `<div class="cd ls">${(op ? l : l.slice(0, 2)).map(x => row(x, c)).join('')}${m > 0 && !c.full ? `<button class="more" data-do="more" data-k="${k}" aria-expanded="${!!op}">${op ? 'عرض أقل' : `عرض المزيد (${ar(m)})`}${ico(op ? 'up' : 'dn', 18, 2)}</button>` : ''}</div>`;
+}
+const doneOf = (l, c) => l.filter(x => A.state(x, c.day, c).ok).length;
+
+H.more = e => { seen[e.dataset.k] = !seen[e.dataset.k]; redraw(); };
+let redraw = () => {}; export const setRedraw = f => { redraw = f; };
+const buzz = n => { try { navigator.vibrate?.(n); } catch {} };
+const ctx = e => { const { id, day, sl, p } = e.dataset, a = A.act(id); return { a, c: { day, sl, p }, s: A.state(a, day, { sl, p }) }; };
+H.tick = e => { const { a, c, s } = ctx(e), was = s.d ?? s.v; const on = s.tally || s.month ? !s.ok : !s.ok; if (s.month && s.n > 1) S.addCount(c.day, s.key, on ? s.n - s.v : -s.d); else S.setCount(c.day, s.key, on ? s.tally ? 1 : s.n : 0); buzz(12); if (was > 1 && !on) toast('انمسح', 'تراجع', () => S.setCount(c.day, s.key, was)); };
+H.inc = e => { const { c, s } = ctx(e), n = +(e.dataset.n || 1); S.addCount(c.day, s.key, s.n && !s.month && s.v + n > s.n && s.v < s.n ? s.n - s.v : n); const t = A.state(A.act(e.dataset.id), c.day, c); buzz(t.ok && !s.ok ? [18, 50, 30] : 8); if (n > 1) toast(`زدت ${N(n)}`, 'تراجع', () => S.addCount(c.day, s.key, -n)); };
+H.num = async e => { const { a, c, s } = ctx(e), cur = s.d ?? s.v; const v = await askNumber('جم مرة قلته هاليوم؟', `${esc(a.t)}. الرقم الي تكتبه يصير مجموع اليوم.`, cur || ''); if (v !== undefined) S.setCount(c.day, s.key, v); };
+H.pin = e => { const k = 'pin/' + e.dataset.id, on = !S.get(k); S.set(k, on ? 1 : null); toast(on ? 'ثبتّه، يطلع لك أول' : 'شلت التثبيت'); };
+H.start = () => go('/start');
+
+// ---------- الرئيسية
+export function home() {
+  const n = A.today(), nt = n.night, h = n.cur, pt = nt ? 'n' : 'd', sl = A.slotNow(n), G = A.general(n.day, sl), M = A.month(h.m), D = A.special(h, pt), cg = { day: n.day, sl, link: false }, cm = { day: M[0] ? A.dayFor(M[0], n) : n.day, sl, h, link: false }, cd = { day: n.day, pin: 1, link: false };
+  const st = A.streak(n.day), hl = A.headline(h), ev = A.events(h), last = S.get('last'), bk = last && A.book(last), pos = last && S.get('b/' + last);
+  const card = `<div class="cd dc">${frame}<h1>${nt ? 'ليلة ' : ''}${T.htext(h, !nt)}</h1><div class="d2"><span>${nt ? 'مساء ' : ''}${T.gtext(n.day)}</span>${st > 1 ? `<button class="sr1" data-go="/log">${ico('flame', 16, 1.8)}${st === 2 ? 'يومين متواصلين' : `${ar(st)} ${st < 11 ? 'أيام متواصلة' : 'يوم متواصل'}`}</button>` : `<button class="sr1" data-go="/log">${ico('flame', 16, 1.8)}السجل</button>`}</div>${hl ? `<div class="d3">${esc(hl)}</div>` : ev[0] ? `<div class="d3">${esc(ev[0][2])}</div>` : ''}</div>`;
+  const book = bk ? `<div class="cd bk">${bk.cv ? `<img src="${bk.cv}" alt="">` : `<div class="nc">${ico('book')}</div>`}<button class="tx" data-go="/book/${last}"><b>${esc(bk.t)}</b><small>صفحة ${ar(pos?.p || 1)} من ${ar(bk.n)}</small><div class="br"><i style="width:${(pos?.p || 1) / bk.n * 100}%"></i></div></button><button class="bt" data-go="/book/${last}">كمّل</button></div>`
+    : `<button class="cd bk" data-go="/lib"><div class="nc">${ico('book')}</div><div class="tx"><b>كتبك</b><small>ارفع أول كتاب وكمّل من نفس المكان كل مرة</small></div><span class="bt" style="display:grid;place-items:center">ارفع</span></button>`;
+  const tq = `<div class="cd tq"><button class="tt" data-go="/taq/${n.prayer}"><b>تعقيبات الصلاة</b>${ico('left', 18, 2)}</button><div class="pr">${A.PR.map(([k, t, im]) => arch(im, t, { done: A.taqDone(n.day, k), cur: k === n.prayer, black: black(h), x: '/taq/' + k })).join('')}</div></div>`;
+  const nx = suggestStart(n);
+  return { nav: 0, cls: 'hm', html: `${scene(n.part, { black: black(h), d: h.d })}<button class="gb" data-go="/set" aria-label="الإعدادات">${ico('gear', 23)}</button><div class="ct"><div class="c1">${card}${nx}${book}${tq}</div><div class="c2">
+    ${head('الأعمال العامة', G.length ? `${nt ? 'الليل' : 'الصبح'}، ${ar(doneOf(G, cg))} من ${ar(G.length)}` : '')}${lst('g', G, cg, owner() ? `<button data-go="/add">ضيف أذكارك اليومية</button>` : '')}
+    ${head('أعمال ' + A.monthName(h), M.length ? ar(M.length) : '')}${lst('m', M, cm, 'أعمال هالشهر ما جهزت للحين.')}
+    ${head(`أعمال ${nt ? 'ليلة' : 'يوم'} ${ar(h.d)}`, D.length ? ar(D.length) : '')}${lst('d', D, cd, `ما في أعمال خاصة ${nt ? 'بهالليلة' : 'بهاليوم'}.`)}</div></div>` };
+}
+// قبل نهاية الشهر بيومين نذكّر صاحب البرنامج يثبت بداية الشهر الجاي
+function suggestStart(n) { const { h } = n; if (!owner() || h.d < 28) return ''; const m = T.nextMonth(h.y, h.m); if (S.get(`s/start/${m.y}-${m.m}`)) return ''; return `<button class="rvw" data-go="/start"><span style="text-align:right">متى يبدي ${MONTHS[m.m]}؟ المتوقع ${T.gtext(T.hkey(m.y, m.m, 1), false)}.</span><b>ثبّته</b></button>`; }
+
+// ---------- التعقيبات
+export function taq(p, o) {
+  const n = A.today(), day = o.day || n.day, L = A.taq(p), one = S.get('l/taq', 'one') === 'one', c = { day, p }, ds = L.filter(a => A.state(a, day, c).ok), td = L.filter(a => !A.state(a, day, c).ok), im = A.PR.find(x => x[0] === p);
+  const seg = `<div class="sg" role="group" aria-label="طريقة العرض"><button class="${one ? '' : 'on'}" data-do="taqMode" data-m="list" aria-pressed="${!one}">قائمة</button><button class="${one ? 'on' : ''}" data-do="taqMode" data-m="one" aria-pressed="${one}">واحد واحد</button></div>`, past = day !== n.day ? `<div class="rvw"><span>قاعد تعدل ${T.gtext(day, false)}</span></div>` : '';
+  let body; if (!L.length) body = `<div class="cd ls"><div class="emp">ما في تعقيبات للحين.</div></div>`;
+  else if (!one) body = `<div class="cd ls">${L.map(a => row(a, { ...c, full: 1 })).join('')}</div>`;
+  else {
+    let i = cur.p === p && cur.day === day ? L.findIndex(a => a.id === cur.id) : -1; if (i < 0) i = Math.max(0, L.findIndex(a => !A.state(a, day, c).ok)); const a = L[i]; cur = { p, day, id: a.id };
+    body = !td.length && cur.end !== 0 && !cur.see ? `<div class="cd tz">${frame}<div style="display:grid;place-items:center;padding:8px 0 4px">${star(74, 1)}</div><h3>تقبل الله</h3><small>خلصت تعقيبات ${im[1]} كلها، ${ar(L.length)} من ${ar(L.length)}</small></div>` : single(a, c, i, L);
+    body += (ds.length ? head('خلصتهم', ar(ds.length)) + `<div class="cd ls">${ds.map(a => row(a, c)).join('')}</div>` : '') + (td.filter(x => x !== a).length ? head('الي بعده', ar(td.filter(x => x !== a).length)) + `<div class="cd ls">${td.filter(x => x !== a).map(a => row(a, c)).join('')}</div>` : '');
+  }
+  const pick = `<div class="ch" role="group" aria-label="الصلاة">${A.PR.map(x => `<button class="${x[0] === p ? 'on' : ''}" data-rep="/taq/${x[0]}${q({ day: o.day })}">${x[1]}</button>`).join('')}</div>`;
+  return { nav: 0, html: top('تعقيبات ' + im[1], owner() ? tb('list', `data-go="/acts?t=p&p=${p}"`, 'رتّب التعقيبات') : '') + `<div class="ct">${past}${pick}${seg}${body}</div>` };
+}
+let cur = {};
+H.taqMode = e => { S.set('l/taq', e.dataset.m); redraw(); };
+H.taqGo = e => { cur = { p: e.dataset.p, day: e.dataset.day, id: e.dataset.to, see: 1 }; redraw(1); };
+const quran = a => a.q ? 'q' : '';
+export const bodyText = a => a.x ? `<p class="${quran(a)}">${esc(a.x)}</p>` : `<p class="how">${esc(a.how || a.t)}</p>`;
+function parts(a, v) { let o = 0; return `<div class="t3">${a.parts.map(([t, n]) => { const s = o; o += n; const d = v >= o, w = !d && v >= s; return `<div class="${d ? 'ok' : w ? 'nw' : ''}"><b>${esc(t)}</b><span>${w ? `${ar(v - s)} من ${ar(n)}` : ar(n)}</span></div>`; }).join('')}</div>`; }
+function single(a, c, i, L) {
+  const s = A.state(a, c.day, c), long = (a.x || '').length > 150, d = dataOf(a, c), pv = L[i - 1], nx = L[i + 1];
+  return `<div class="cd tz">${frame}<small>${a.p ? 'خاص' : 'عام'}، ${ar(i + 1)} من ${ar(L.length)}</small><h3>${esc(a.t)}</h3>${a.parts ? parts(a, s.v) : `<div class="txt0 ${quran(a)} ${long ? 'lng' : ''}">${esc(a.x || a.how || '')}</div>`}${s.n > 1 && !a.parts ? `<small>${N(s.v)} من ${N(s.n)}</small>` : ''}${rvTag(a)}
+  <button class="tap ${s.n === 1 ? 'wr' : ''}" data-do="taqInc" ${d}>${s.ok ? 'خلص' : s.n === 1 ? 'خلصته' : '+١'}</button><div class="skip"><button data-do="taqGo" data-p="${c.p}" data-day="${c.day}" data-to="${pv?.id}" ${pv ? '' : 'disabled'}>${ico('back', 18, 2)}الي قبله</button><button data-go="/act/${a.id}${q({ day: c.day, p: c.p })}">الرواية</button><button data-do="taqGo" data-p="${c.p}" data-day="${c.day}" data-to="${nx?.id}" ${nx ? '' : 'disabled'}>الي بعده${ico('left', 18, 2)}</button></div></div>`;
+}
+H.taqInc = e => { const { a, c, s } = ctx(e), L = A.taq(c.p); if (!s.ok) S.addCount(c.day, s.key, 1); const now = A.state(a, c.day, c); buzz(now.ok ? [18, 50, 30] : 8); if (now.ok) { const i = L.indexOf(a), nx = [...L.slice(i + 1), ...L.slice(0, i)].find(x => !A.state(x, c.day, c).ok); cur = nx ? { p: c.p, day: c.day, id: nx.id } : { p: c.p, day: c.day, id: a.id }; redraw(1); } };
+
+// ---------- صفحة الذكر
+const needRv = a => !a.own && (a.x || a.r) && !S.get('s/rev/' + a.id);
+const rvTag = a => needRv(a) && owner() ? '<small style="display:block;margin-top:4px"><span class="tg">للمراجعة</span></small>' : '';
+H.rev = e => { S.set('s/rev/' + e.dataset.id, 1); toast('زين، راجعته'); };
+export const ticks = (n, on) => { let s = ''; for (let i = 0; i < n; i++) { const a = (-90 + i * 360 / n) * Math.PI / 180, o = i < on; s += `<line x1="${(115 + 94 * Math.cos(a)).toFixed(1)}" y1="${(115 + 94 * Math.sin(a)).toFixed(1)}" x2="${(115 + 106 * Math.cos(a)).toFixed(1)}" y2="${(115 + 106 * Math.sin(a)).toFixed(1)}" stroke="${o ? '#F1C96F' : '#fff'}" stroke-opacity="${o ? 1 : .2}" stroke-width="2.600" stroke-linecap="round"/>`; } return s; };
+export function actPage(id, o) {
+  const a = A.act(id); if (!a) return { nav: 2, html: top('الذكر') + '<div class="ct"><div class="cd ls"><div class="emp">هالعمل انحذف.</div></div></div>' };
+  const n = A.today(), sl = a.sl ? (o.sl || (a.sl.includes(A.slotNow(n)) ? A.slotNow(n) : a.sl[0])) : undefined, night = a.w === 'd' && a.pt === 'n', day = o.day || (a.w === 'm' ? A.dayFor(a, n) : n.day), h = a.w === 'm' && day === n.day && n.night ? n.cur : T.hijri(day), p = a.w === 'p' ? o.p || n.prayer : undefined;
+  const c = { day, sl, p, h }, s = A.state(a, day, c), d = dataOf(a, c), live = a.w !== 'm' || h.m === a.m, dh = a.w === 'd' ? T.hijri(night ? plus(day, 1) : day) : null, on = a.w !== 'd' || A.special(dh, a.pt || 'd').includes(a), fut = day > n.day && !(a.w === 'm' && n.night) || !on || !live;
+  const left = a.n - s.v, [f, t] = A.range(h), rem = T.num(t) - T.num(n.curDay) + 1, per = s.month && left > 0 && live && rem > 0 && a.n >= 10 ? Math.ceil(left / rem) : 0;
+  const what = s.month ? 'قريت هالشهر' : p ? 'بعد ' + A.PN[p] : day === n.day ? sl ? sl === 'n' ? 'الليل' : 'الصبح' : 'اليوم' : T.gtext(day, false);
+  const counter = fut ? '' : s.n === 1 || s.tally ? `<button class="go" data-do="tick" ${d} style="${s.ok ? 'background:var(--ok);color:var(--okt)' : ''}">${s.ok ? 'سويته' : 'علّم إني سويته'}</button>${s.tally && s.v ? `<div class="nd"><b>${a.tally} ${ar(s.v)}</b><span>هالشهر</span></div>` : ''}`
+    : `<button class="cu1" data-do="inc" ${d} aria-label="زيد واحد"><svg width="230" height="230" viewBox="0 0 230 230" aria-hidden="true">${ticks(s.n < 100 && s.n > 10 ? s.n > 60 ? 70 : s.n : s.n <= 10 ? s.n : 100, Math.floor(Math.min(1, s.v / s.n) * (s.n < 100 && s.n > 10 ? s.n > 60 ? 70 : s.n : s.n <= 10 ? s.n : 100)))}<path d="${kh(84, 115, 115)}" fill="none" stroke="#E9C775" stroke-opacity=".5"/><path d="${kh(84, 115, 115, -67.5)}" fill="none" stroke="#E9C775" stroke-opacity=".25"/></svg><div class="nn"><small>${what}</small><b class="${s.v > 9999 ? 'lg0' : ''}">${N(s.v)}</b><span>من ${N(s.n)}</span></div></button>
+      ${per ? `<div class="nd"><b>${N(per)} كل يوم</b><span>وتخلص الباقي (${N(left)}) قبل نهاية ${MONTHS[h.m]}</span></div>` : ''}<div class="bs"><button class="pr0" data-do="inc" ${d}>+١</button>${s.n >= 30 ? `<button data-do="inc" data-n="10" ${d}>+١٠</button>` : ''}${s.n >= 300 ? `<button data-do="inc" data-n="100" ${d}>+١٠٠</button>` : ''}<button data-do="num" ${d}>اكتب رقم</button></div>`;
+  const slots = a.sl?.length > 1 && !fut ? `<div class="sg">${a.sl.map(x => `<button class="${x === sl ? 'on' : ''}" data-rep="/act/${id}${q({ ...o, sl: x })}" aria-pressed="${x === sl}">${x === 'n' ? 'الليل' : 'الصبح'}</button>`).join('')}</div>` : '';
+  const txt = `<div class="cd dk">${frame}${a.parts ? parts(a, s.v) : bodyText(a)}${a.note ? `<p class="note">${esc(a.note)}</p>` : ''}</div>`;
+  const riw = a.r || a.b ? `<div class="cd rv">${a.r ? `<h3>الرواية</h3><p>${esc(a.r)}</p>` : ''}${a.b ? `<div class="so"><span>${esc(BOOKS[a.b[0]]?.t || A.book(a.b[0])?.t || 'كتاب')}، ص ${ar(a.b[1])}</span><button data-do="page" data-b="${a.b[0]}" data-p="${a.b[1]}">افتح الصفحة ${ico('left', 14, 2.2)}</button></div>` : ''}</div>` : '';
+  const rv = needRv(a) && owner() ? `<div class="rvw"><span>كتبت النص من صفحة الكتاب. قارنه بالصفحة، وإذا في خطأ عدله من القلم فوق.</span><button data-do="rev" data-id="${id}">راجعته</button></div>` : '';
+  const when = a.w === 'd' && fut && on === false ? '' : '';
+  return { nav: -1, html: top(a.t, `<button data-do="pin" data-id="${id}" aria-pressed="${A.pinned(id)}" aria-label="ثبّت" class="${A.pinned(id) ? 'pon' : ''}">${pinIco(A.pinned(id))}</button>${owner() ? tb('pen', `data-go="/add?id=${id}"`, 'عدّل') : ''}`) + `<div class="ct two2"><div>${txt}${rv}${riw}</div><div>${when}${slots}${counter}<button class="ob" data-go="/hist/${id}${q({ p, m: `${h.y}-${h.m}` })}">${ico('cal', 20)}تقويم هذا ${a.x || a.parts ? 'الذكر' : 'العمل'}</button></div></div>` };
+}
+H.page = e => { const { b, p } = e.dataset; if (!A.book(b)) { toast(`ارفع كتاب ${BOOKS[b]?.t || ''} أول`, 'الكتب', () => go('/lib')); return; } go(`/book/${b}?p=${p}`); };
+
+// ---------- تقويم الذكر
+const keysOf = (a, p) => a.w === 'p' ? (p ? [p] : A.PR.map(x => x[0]).filter(x => !a.p || a.p.includes(x))).map(x => [`${a.id}@${x}`, A.PN[x]]) : a.sl ? a.sl.map(x => [`${a.id}.${x}`, x === 'n' ? 'الليل' : 'الصبح']) : [[a.id, '']];
+export const monthNav = (y, m, url, sub = '') => { const b = T.nextMonth(y, m, -1), f = T.nextMonth(y, m, 1); return `<div class="mh"><button data-rep="${url(`${b.y}-${b.m}`)}" aria-label="الشهر الي قبله">${ico('back', 20, 2)}</button><b>${MONTHS[m]} ${ar(y)}${sub}</b><button data-rep="${url(`${f.y}-${f.m}`)}" aria-label="الشهر الي بعده">${ico('left', 20, 2)}</button></div>`; };
+export const WDH = `<div class="g7 wd">${['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'].map(x => `<span>${x}</span>`).join('')}</div>`;
+export function hist(id, o) {
+  const a = A.act(id), n = A.today(); if (!a) return actPage(id, o); const [y, m] = (o.m || `${n.h.y}-${n.h.m}`).split('-').map(Number), s0 = T.hkey(y, m, 1), len = T.monthLen(y, m), K = keysOf(a, o.p), sum = d => K.reduce((s, k) => s + S.count(d, k[0]), 0);
+  const last = a.w === 'm' && n.night ? n.nx : n.day, sel = o.d && o.d <= last ? o.d : T.hijri(n.day).m === m && T.hijri(n.day).y === y ? n.day : ''; let tot = 0, mx = 1, c = '<div></div>'.repeat(T.wday(s0)); const vs = Array.from({ length: len }, (_, i) => { const v = sum(plus(s0, i)); tot += v; if (v > mx) mx = v; return v; }), one = (a.n || 1) === 1;
+  vs.forEach((v, i) => { const d = plus(s0, i), f = d > last; c += `<button class="dy ${d === n.day ? 'td' : ''} ${d === sel && d !== n.day ? 'se' : ''} ${f ? 'ft' : ''}" ${f ? 'disabled' : `data-rep="/hist/${id}${q({ ...o, m: `${y}-${m}`, d })}"`} style="${v ? `background:rgba(var(--pr),${(.09 + v / mx * .27).toFixed(2)})` : ''}"><small>${ar(+d.slice(8))}</small><b>${ar(i + 1)}</b><em>${f ? '' : one && K.length === 1 ? v ? '✓' : '' : N(v)}</em></button>`; });
+  const goal = a.w === 'm' && a.per !== 'day' && a.m === m && a.n > 1 ? a.n : 0, days = vs.filter(v => v).length;
+  const dayw = d => d === n.day ? 'اليوم' : T.gtext(d, false);
+  const ed = sel ? `<div class="cd ed"><div class="tt"><b>${T.htext(T.hijri(sel), false)}</b><span>${dayw(sel)}</span></div>${K.map(([k, t]) => { const v = S.count(sel, k), dd = `data-k="${k}" data-day="${sel}"`; return `<div class="stp"><button data-do="step" data-n="1" ${dd} aria-label="زيد ${t}">${ico('plus', 20, 2.2)}</button><button class="vl" data-do="setv" ${dd} aria-label="اكتب الرقم">${N(v)}${t ? `<small>${t}</small>` : ''}</button><button data-do="step" data-n="-1" ${dd} aria-label="نقّص ${t}">${ico('minus', 20, 2.2)}</button></div>`; }).join('')}<p>اضغط على أي يوم تبي تعدله، أو على الرقم وتكتبه.</p></div>` : '';
+  const left = goal - tot, rem = T.num(plus(s0, len - 1)) - T.num(n.curDay) + 1;
+  return { nav: -1, html: top(a.t, '') + `<div class="ct two2"><div><div class="cd su"><div><b>${N(tot)}</b><small>${goal ? `من ${N(goal)}` : `بشهر ${MONTHS[m]}`}</small></div>${goal ? `<div class="br"><i style="width:${Math.min(100, tot / goal * 100)}%"></i></div>` : ''}<p>${goal && left > 0 && n.cur.m === m && n.cur.y === y ? `باقي ${N(left)}. إذا قريت ${N(Math.ceil(left / rem))} كل يوم تخلصها آخر ${MONTHS[m]}.` : goal && left <= 0 ? 'خلصتها، تقبل الله.' : days ? `سويته ${ar(days)} ${days > 2 && days < 11 ? 'أيام' : 'يوم'} هالشهر.` : 'ما في شي مكتوب بهالشهر.'}</p></div>${ed}</div><div><div class="cd gr">${monthNav(y, m, x => `/hist/${id}${q({ p: o.p, m: x })}`)}${WDH}<div class="g7">${c}</div></div></div></div>` };
+}
+H.step = e => S.addCount(e.dataset.day, e.dataset.k, +e.dataset.n);
+H.setv = async e => { const { day, k } = e.dataset, v = await askNumber('جم مرة؟', T.gtext(day), S.count(day, k) || ''); if (v !== undefined) S.setCount(day, k, v); };
+
+// ---------- التقويم الهجري
+const EC = { b: 'eb', s: 'es', e: 'ee' };
+export function calendar(o) {
+  const n = A.today(), [y, m] = (o.m || `${n.cur.y}-${n.cur.m}`).split('-').map(Number), s = T.monthStart(y, m), len = T.monthLen(y, m), s0 = T.key(s.n); let c = '<div></div>'.repeat(T.wday(s0)), pm = 0;
+  for (let i = 0; i < len; i++) { const d = plus(s0, i), g = T.gparts(d), ev = A.events({ y, m, d: i + 1, len }), b = ev.find(e => e[3]) || ev[0]; c += `<button class="cx ${d === n.day ? 'td' : ''} ${n.night && d === n.nx ? 'nt' : ''}" data-go="/day/${d}" aria-label="${ar(i + 1)} ${MONTHS[m]}${b ? '، ' + esc(b[2]) : ''}"><b>${ar(i + 1)}</b><small>${ar(g.d)}${g.m !== pm ? ' ' + T.GM[g.m - 1].slice(0, 3) : ''}</small>${b ? `<u class="${EC[b[1]]}"></u>` : ''}</button>`; pm = g.m; }
+  const up = []; for (let i = 0; i < len; i++) for (const e of A.events({ y, m, d: i + 1, len })) if (y !== n.cur.y || m !== n.cur.m || i + 1 > n.cur.d) up.push([i + 1, e]);
+  const k = 'ev' + y + m, op = seen[k], show = op ? up : up.slice(0, 6), tag = { ok: ['مثبت', 'ok'], cal: ['متوقع', ''], est: ['تقديري', ''] }[s.st];
+  return { nav: 3, html: top('التقويم', owner() ? tb('gear', 'data-go="/start"', 'بداية الشهر') : '') + `<div class="ct two2"><div><div class="cd gr">${monthNav(y, m, x => `/cal?m=${x}`)}${WDH}<div class="g7">${c}</div><div class="lgd"><span><i class="eb"></i>ولادة</span><span><i class="es"></i>شهادة أو وفاة</span><span><i class="ee"></i>مناسبة</span></div></div>${owner() ? `<button class="cd srw" style="padding:0 16px;border:0" data-go="/start">${ico('moon', 21)}<div class="tx"><b>بداية ${MONTHS[m]}</b><small>${T.gtext(s0)}</small></div><span class="tg ${tag[1]}">${tag[0]}</span></button>` : ''}</div><div>${head(y === n.cur.y && m === n.cur.m ? 'مناسبات جاية' : 'مناسبات ' + MONTHS[m], up.length ? ar(up.length) : '')}<div class="cd ls">${show.map(([d, e]) => `<button class="evt" data-go="/day/${T.hkey(y, m, d)}"><b>${ar(d)}</b><span>${esc(e[2])}</span><i class="${EC[e[1]]}"></i></button>`).join('') || '<div class="emp">ما في مناسبات باقية بهالشهر.</div>'}${up.length > 6 ? `<button class="more" data-do="more" data-k="${k}">${op ? 'عرض أقل' : `عرض المزيد (${ar(up.length - 6)})`}${ico(op ? 'up' : 'dn', 18, 2)}</button>` : ''}</div></div></div>` };
+}
+
+export function dayPage(day, o) {
+  const n = A.today(), h = T.hijri(day), pt = o.pt || (day === n.day && !n.night || day < n.day ? 'd' : day === n.nx && n.night ? 'n' : 'd'), kd = pt === 'n' ? plus(day, -1) : day, ro = kd > n.day, diff = T.num(day) - T.num(n.curDay), ev = A.events(h), hl = A.headline(h) || ev[0]?.[2] || '', rest = ev.filter(e => e[2] !== hl), D = A.special(h, pt), M = A.month(h.m), G = A.general(kd, pt === 'n' ? 'n' : 'm');
+  const c = { day: kd, ro, sl: pt === 'n' ? 'n' : 'm', h }, cd = { ...c, pin: 1, full: 1 }, when = diff === 0 ? n.night ? 'الليلة' : 'اليوم' : diff > 0 ? diff === 1 ? 'باجر' : diff === 2 ? 'باقي يومين' : `باقي ${ar(diff)} ${diff < 11 ? 'أيام' : 'يوم'}` : diff === -1 ? 'أمس' : diff === -2 ? 'قبل يومين' : `قبل ${ar(-diff)} ${diff > -11 ? 'أيام' : 'يوم'}`;
+  const seg = `<div class="sg">${[['n', 'أعمال الليلة'], ['d', 'أعمال اليوم']].map(([k, t]) => `<button class="${k === pt ? 'on' : ''}" data-rep="/day/${day}?pt=${k}" aria-pressed="${k === pt}">${t}</button>`).join('')}</div>`;
+  const spec = head(`أعمال ${pt === 'n' ? 'ليلة' : 'يوم'} ${ar(h.d)}`, D.length ? ar(D.length) : '') + lst('x', D, cd, 'ما في أعمال خاصة هني.'), mon = head('أعمال ' + A.monthName(h), M.length ? ar(M.length) : '') + lst('dm', M, c, 'أعمال هالشهر ما جهزت للحين.');
+  const old = ro ? '' : head('الأعمال العامة', G.length ? ar(G.length) : '') + lst('dg', G, c, 'ما في أعمال عامة.') + (pt === 'd' ? `<div class="cd tq"><div class="tt"><b>التعقيبات</b></div><div class="pr">${A.PR.map(([k, t, im]) => arch(im, t, { done: A.taqDone(day, k), black: black(h), x: `/taq/${k}?day=${day}` })).join('')}</div></div>` : '');
+  return { nav: 3, html: top(hl && hl.length < 22 ? hl : T.htext(h, false)) + `<div class="ct two2"><div><div class="cd dd">${frame}<h1>${T.htext(h)}</h1><p>${T.gtext(day)}</p>${hl ? `<h4>${esc(hl)}</h4>` : ''}<em>${when}</em></div>${rest.length ? `<div class="cd ls">${rest.map(e => `<div class="evt"><span>${esc(e[2])}</span><i class="${EC[e[1]]}"></i></div>`).join('')}</div>` : ''}${seg}${spec}</div><div>${mon}${old}</div></div>` };
+}
+
+// ---------- بداية الشهر
+let pick0 = null;
+export function startPage() {
+  const n = A.today(), nm = T.nextMonth(n.h.y, n.h.m), curFix = S.get(`s/start/${n.h.y}-${n.h.m}`), tgt = pick0 || (!curFix && n.h.d <= 3 ? { y: n.h.y, m: n.h.m } : nm), k = `${tgt.y}-${tgt.m}`, pr = T.nextMonth(tgt.y, tgt.m, -1), ps = T.monthStart(pr.y, pr.m), a = T.key(ps.n + 29), b = T.key(ps.n + 30), cur = T.key(T.monthStart(tgt.y, tgt.m).n), fixed = S.get('s/start/' + k), sel = draft.start || cur;
+  const opt = (d, l) => `<button class="${sel === d ? 'on' : ''}" data-do="stPick" data-d="${d}" aria-pressed="${sel === d}"><b>${T.gtext(d, false)}</b><small>${MONTHS[pr.m]} ${ar(l)} يوم</small></button>`, other = sel !== a && sel !== b;
+  const rows = []; for (let i = -1; i < 9; i++) { const x = T.nextMonth(n.h.y, n.h.m, i), s = T.monthStart(x.y, x.m), t = { ok: ['مثبت', 'ok'], cal: ['متوقع', ''], est: ['تقديري', ''] }[s.st]; rows.push(`<button class="mrow" data-do="stMonth" data-y="${x.y}" data-m="${x.m}"><b>${MONTHS[x.m]}</b><span>${T.gtext(T.key(s.n), false)}</span><span class="tg ${t[1]}">${t[0]}</span></button>`); }
+  if (!owner()) return { nav: 3, html: top('بداية الشهر') + `<div class="ct"><div class="cd ls">${rows.join('').replace(/data-do="stMonth"/g, '')}</div></div>` };
+  return { nav: 3, html: top('بداية الشهر') + `<div class="ct two2"><div><div class="cd pad"><h3>متى يبدي ${MONTHS[tgt.m]}؟</h3><p>${fixed ? `ثبّته على ${T.gtext(fixed)}.` : `المتوقع${T.monthStart(tgt.y, tgt.m).st === 'cal' ? ' برزنامة مكتب السيد' : ''}: ${T.gtext(cur)}.`} تقدر تغيره بأي وقت.</p><div class="opt">${opt(a, 29)}${opt(b, 30)}</div>${other ? `<div class="opt" style="margin-top:10px"><button class="on"><b>${T.gtext(sel)}</b></button></div>` : ''}<button class="go" data-do="stSave" data-k="${k}">ثبّت البداية</button><label class="lk" style="display:grid;place-items:center;position:relative">اختار تاريخ ثاني<input type="date" value="${sel}" data-ch="stDate" style="position:absolute;inset:0;opacity:0;width:100%"></label>${fixed ? `<button class="lk" style="margin-top:0" data-do="stClear" data-k="${k}">شيل التثبيت</button>` : ''}</div></div><div>${head('الأشهر')}<div class="cd ls">${rows.join('')}</div>${S.get('l/role') ? '<div class="cd pad" style="font-size:14px;line-height:1.8;color:var(--mu)">أنت بس تقدر تثبت بداية الشهر، وتتغير عند الثاني بروحها.</div>' : ''}</div></div>` };
+}
+const draft = {};
+H.stPick = e => { draft.start = e.dataset.d; redraw(); }; H.stDate = e => { if (e.value) { draft.start = e.value; redraw(); } }; H.stMonth = e => { pick0 = { y: +e.dataset.y, m: +e.dataset.m }; draft.start = null; redraw(1); };
+H.stClear = e => { S.del('s/start/' + e.dataset.k); draft.start = null; toast('رجع على المتوقع'); };
+H.stSave = async e => { const k = e.dataset.k, [y, m] = k.split('-').map(Number), d = draft.start || T.hkey(y, m, 1), pr = T.nextMonth(y, m, -1), len = T.num(d) - T.monthStart(pr.y, pr.m).n; if (len < 29 || len > 30) { if (!await confirmBox('متأكد من التاريخ؟', `جذي يصير ${MONTHS[pr.m]} ${ar(len)} يوم، والشهر ٢٩ أو ٣٠. إذا بداية ${MONTHS[pr.m]} غلط، عدلها أول.`, 'ثبّته')) return; } S.set('s/start/' + k, d); draft.start = null; pick0 = null; toast(`ثبّت ${MONTHS[m]} على ${T.gtext(d, false)}`); };
+
+// ---------- المستحبات
+let editing = false;
+export function actsPage(o) {
+  const n = A.today(), t = o.t || 'g', m = +(o.m || n.cur.m), p = o.p || n.prayer, tabs = [['g', 'عامة'], ['p', 'الصلوات'], ['m', 'الشهر'], ['d', 'الأيام']], own = owner(), ed = editing && own;
+  const seg = `<div class="sg">${tabs.map(([k, l]) => `<button class="${k === t ? 'on' : ''}" data-rep="/acts?t=${k}" aria-pressed="${k === t}">${l}</button>`).join('')}</div>`;
+  const mp = `<div class="cd gr" style="padding-bottom:9px">${monthNavM(m, x => `/acts?t=${t}&m=${x}`)}</div>`;
+  let L = [], key = '', sub = '', c = { day: n.day, sl: A.slotNow(n), pin: 1, full: 1, link: false }, addq = { w: t }, H2 = '';
+  if (t === 'g') { L = A.allActs().filter(a => a.w === 'g'); L = sortBy(L, 'g'); key = 'g'; H2 = 'كل يوم'; }
+  if (t === 'p') { L = A.taq(p); key = 'p-' + p; c.p = p; addq.p = p; sub = `<div class="ch">${A.PR.map(x => `<button class="${x[0] === p ? 'on' : ''}" data-rep="/acts?t=p&p=${x[0]}">${x[1]}</button>`).join('')}</div>`; H2 = 'تعقيبات ' + A.PN[p]; }
+  if (t === 'm') { L = A.month(m); key = 'm' + m; addq.m = m; sub = mp; c.h = { y: n.cur.y, m, len: T.monthLen(n.cur.y, m) }; H2 = 'أعمال ' + A.monthName({ m }); }
+  if (t === 'd') {
+    addq.m = m; sub = mp; if (o.d) { const d = +o.d, pt = o.pt || 'd', y = n.cur.y; L = A.special({ y, m, d, len: T.monthLen(y, m) }, pt); key = `d${m}-${d}${pt}`; addq.d = d; addq.pt = pt; c.ro = 1; H2 = `أعمال ${pt === 'n' ? 'ليلة' : 'يوم'} ${ar(d)} ${MONTHS[m]}`; }
+    else { const g = new Map(), len = T.monthLen(n.cur.y, m); for (const a of A.allActs()) if (a.w === 'd' && a.m === m) for (const d0 of a.d) { const d = d0 < 0 ? len : d0, k = d + ((a.pt || 'd') === 'n' ? 0 : .5); g.set(k, (g.get(k) || 0) + 1); } const ks = [...g.keys()].sort((a, b) => a - b);
+      return page(`${head('أيام ' + MONTHS[m], ks.length ? ar(ks.length) : '')}<div class="cd ls">${ks.map(k => { const d = Math.floor(k), nt = k === d; return `<button class="evt" data-go="/acts?t=d&m=${m}&d=${d}&pt=${nt ? 'n' : 'd'}"><b>${ar(d)}</b><span>${nt ? 'ليلة' : 'يوم'} ${ar(d)}</span><small style="color:var(--mu);font-size:13px">${ar(g.get(k))} ${g.get(k) > 2 && g.get(k) < 11 ? 'أعمال' : 'عمل'}</small>${ico('left', 16, 2)}</button>`; }).join('') || '<div class="emp">ما في أعمال أيام بهالشهر للحين.</div>'}</div>`); }
+  }
+  const body = !L.length ? `<div class="cd ls"><div class="emp">ما في أعمال هني.${own ? ' اضغط + فوق وتضيف.' : ''}</div></div>` : ed ? `<div class="cd ls">${L.map((a, i) => `<div class="rw"><button class="tx" data-go="/add?id=${a.id}"><b>${esc(a.t)}</b><small>${esc(a.s || src(a) || '')}</small></button><div class="mv"><button data-do="ord" data-k="${key}" data-id="${a.id}" data-n="-1" ${i ? '' : 'disabled'} aria-label="ارفعه">${ico('up', 20, 2)}</button><button data-do="ord" data-k="${key}" data-id="${a.id}" data-n="1" ${i < L.length - 1 ? '' : 'disabled'} aria-label="نزله">${ico('dn', 20, 2)}</button><button class="dl" data-do="rm" data-id="${a.id}" aria-label="احذف">${ico('trash', 20)}</button></div></div>`).join('')}</div>` : `<div class="cd ls">${L.map(a => row(a, { ...c, sl: a.sl ? a.sl.includes(c.sl) ? c.sl : a.sl[0] : undefined })).join('')}</div>`;
+  if (ed) order[key] = L.map(a => a.id);
+  return page(head(H2, own && L.length ? `<button data-do="edMode">${ed ? 'خلصت' : 'رتّب أو احذف'}</button>` : '') + body);
+  function page(b) { return { nav: 2, html: top('المستحبات', own ? tb('plus', `data-go="/add${q(addq)}"`, 'أضف') : '') + `<div class="ct">${seg}${sub}${b}</div>` }; }
+}
+const order = {}, sortBy = (L, k) => { const o = S.get('s/ord/' + k); return o ? L.map((a, i) => [a, o.indexOf(a.id) < 0 ? 1e4 + i : o.indexOf(a.id)]).sort((a, b) => a[1] - b[1]).map(x => x[0]) : L; };
+const monthNavM = (m, url) => `<div class="mh"><button data-rep="${url(m === 1 ? 12 : m - 1)}" aria-label="الشهر الي قبله">${ico('back', 20, 2)}</button><b>${MONTHS[m]}</b><button data-rep="${url(m === 12 ? 1 : m + 1)}" aria-label="الشهر الي بعده">${ico('left', 20, 2)}</button></div>`;
+H.edMode = () => { editing = !editing; redraw(); };
+H.ord = e => { const { k, id, n } = e.dataset, l = [...order[k]], i = l.indexOf(id), j = i + +n; [l[i], l[j]] = [l[j], l[i]]; S.set('s/ord/' + k, l); };
+H.rm = async e => { const a = A.act(e.dataset.id); if (!await confirmBox('تحذف هالعمل؟', `«${a.t}» ما يطلع لك بعدها، والأرقام الي سجلتها تبقى محفوظة.`, 'احذف', 1)) return; const k = 's/act/' + a.id, o = S.get(k); S.set(k, { ...o, del: 1 }); toast('انحذف', 'تراجع', () => S.set(k, o ? { ...o, del: 0 } : null)); if (location.hash.startsWith('#/add')) history.back(); };
+
+// ---------- إضافة وتعديل
+let F = null, fk = '';
+const TEXTS = ['t', 'x', 'r', 'bp', 'n', 'd', 'how'];
+const readF = () => { for (const k of TEXTS) { const e = $('#f-' + k); if (e) F[k] = e.value; } const b = $('#f-b'); if (b) F.b = b.value; const m = $('#f-m'); if (m) F.m = +m.value; };
+export function addPage(o) {
+  const key = JSON.stringify(o); if (!owner()) return { nav: 2, html: top('ذكر') + '<div class="ct"><div class="cd ls"><div class="emp">صاحب البرنامج بس يقدر يعدل الأعمال.</div></div></div>' };
+  if (!F || fk !== key) { fk = key; const a = o.id && A.act(o.id), h = A.today().cur; F = a ? { ...a, sl: a.sl || [], wd: a.wd || [0, 1, 2, 3, 4, 5, 6], b: a.b?.[0] || '', bp: a.b?.[1] || '', n: a.n || 1, d: a.d?.[0] === -1 ? 30 : a.d?.[0] || '', p: a.p || [], pt: a.pt || 'd', m: a.m || h.m } : { w: o.w || 'g', t: '', x: '', r: '', how: '', n: 1, sl: [], wd: [0, 1, 2, 3, 4, 5, 6], m: +(o.m || h.m), d: o.d || h.d, pt: o.pt || 'd', p: o.p ? [o.p] : [], per: 'month', b: '', bp: '' }; }
+  const on = v => v ? 'on' : '', ch = (f, v, l, act) => `<button type="button" class="${on(act)}" data-do="fch" data-f="${f}" data-val="${v}" aria-pressed="${!!act}">${l}</button>`, books = [...new Map([...Object.entries(BOOKS).map(([k, b]) => [k, b.t]), ...A.books().map(([, k, b]) => [k, b.t])])];
+  const noText = o.id && !F.x && F.how;
+  return { nav: -1, html: top(o.id ? 'تعديل' : 'ذكر جديد', tb('check', 'data-do="fsave"', 'احفظ')) + `<div class="ct"><div class="cd pad fl">
+    ${noText ? `<label for="f-how">الشرح</label><textarea class="in q" id="f-how" rows="4">${esc(F.how)}</textarea>` : `<label for="f-x">الذكر</label><textarea class="in q" id="f-x" rows="3" placeholder="اكتب الذكر أو الصقه هني">${esc(F.x || '')}</textarea>`}
+    <label for="f-t">الاسم الي يطلع بالقائمة</label><input class="in" id="f-t" value="${esc(F.t)}" placeholder="إذا خليته فاضي نحط أول الذكر">
+    <span class="lb">جم مرة</span><div class="num"><button type="button" data-do="fnum" data-n="1" aria-label="زيد">${ico('plus', 20, 2.2)}</button><input id="f-n" inputmode="numeric" value="${ar(F.n)}" aria-label="جم مرة"><button type="button" data-do="fnum" data-n="-1" aria-label="نقّص">${ico('minus', 20, 2.2)}</button></div>
+    <span class="lb">وين يطلع</span><div class="ch">${[['g', 'كل يوم'], ['m', 'شهر'], ['d', 'يوم بالشهر'], ['p', 'صلاة']].map(([k, l]) => ch('w', k, l, F.w === k)).join('')}</div>
+    ${F.w === 'm' || F.w === 'd' ? `<div class="two"><div><label for="f-m">الشهر</label><select class="in" id="f-m">${MONTHS.slice(1).map((x, i) => `<option value="${i + 1}" ${F.m === i + 1 ? 'selected' : ''}>${x}</option>`).join('')}</select></div>${F.w === 'd' ? `<div><label for="f-d">أي يوم</label><input class="in" id="f-d" inputmode="numeric" value="${ar(F.d)}"></div>` : ''}</div>` : ''}
+    ${F.w === 'd' ? `<span class="lb">متى</span><div class="ch">${ch('pt', 'n', 'ليلته', F.pt === 'n')}${ch('pt', 'd', 'يومه', F.pt !== 'n')}</div>` : ''}
+    ${F.w === 'm' ? `<span class="lb">العدد هذا</span><div class="ch">${ch('per', 'month', 'بالشهر كله', F.per !== 'day')}${ch('per', 'day', 'كل يوم', F.per === 'day')}</div>` : ''}
+    ${F.w === 'p' ? `<span class="lb">بعد أي صلاة</span><div class="ch">${ch('p', '*', 'كلهم', !F.p.length)}${A.PR.map(x => ch('p', x[0], x[1], F.p.includes(x[0]))).join('')}</div>` : ''}
+    ${F.w === 'g' || F.w === 'm' && F.per === 'day' ? `<span class="lb">الوقت</span><div class="ch">${ch('sl', 'm', 'الصبح', F.sl.includes('m'))}${ch('sl', 'n', 'الليل', F.sl.includes('n'))}${ch('sl', '*', 'أي وقت', !F.sl.length)}</div>` : ''}
+    ${F.w === 'g' ? `<span class="lb">الأيام</span><div class="ch">${['أحد', 'اثن', 'ثلا', 'أرب', 'خمي', 'جمع', 'سبت'].map((x, i) => ch('wd', i, x, F.wd.includes(i))).join('')}</div>` : ''}
+    <label for="f-r">الرواية، إذا تبي</label><textarea class="in" id="f-r" rows="2" placeholder="الصقها هني">${esc(F.r || '')}</textarea>
+    <div class="two"><div><label for="f-b">الكتاب، إذا تبي</label><select class="in" id="f-b"><option value="">بدون</option>${books.map(([k, t]) => `<option value="${k}" ${F.b === k ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div><div><label for="f-bp">الصفحة</label><input class="in" id="f-bp" inputmode="numeric" value="${ar(F.bp || '')}"></div></div>
+  </div><button class="go" data-do="fsave">${o.id ? 'احفظ' : 'أضف الذكر'}</button>${o.id ? `<button class="lk" style="color:var(--bad)" data-do="rm" data-id="${o.id}">احذفه</button>` : ''}</div>` };
+}
+H.fch = e => { readF(); const { f, val } = e.dataset, tog = (a, v) => a.includes(v) ? a.filter(x => x !== v) : [...a, v]; if (f === 'wd') F.wd = tog(F.wd, +val).sort(); else if (f === 'sl' || f === 'p') { F[f] = val === '*' ? [] : tog(F[f], val); if (f === 'p' && F.p.length === 5) F.p = []; } else F[f] = val; redraw(); };
+const numOf = s => +String(s).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '') || 0;
+H.fnum = e => { const i = $('#f-n'); i.value = ar(Math.max(1, numOf(i.value) + +e.dataset.n)); };
+H.fsave = () => {
+  readF(); const x = (F.x || '').trim(), t = F.t.trim() || x.split(/\s+/).slice(0, 5).join(' '); if (!t) { toast('اكتب الذكر أول'); $('#f-x')?.focus(); return; }
+  const id = F.id || 'u' + Date.now().toString(36), old = F.id && A.act(F.id), v = { t, x, r: F.r.trim(), n: numOf(F.n) || 1, w: F.w, b: F.b ? [F.b, numOf(F.bp) || 1] : null, wd: F.w === 'g' && F.wd.length && F.wd.length < 7 ? F.wd : null, sl: (F.w === 'g' || F.w === 'm' && F.per === 'day') && F.sl.length ? ['m', 'n'].filter(k => F.sl.includes(k)) : null };
+  if (F.how) v.how = F.how; if (F.w === 'm' || F.w === 'd') v.m = F.m; if (F.w === 'd') { const d = numOf(F.d); if (d < 1 || d > 30) { toast('اكتب اليوم من ١ إلى ٣٠'); return; } v.d = old?.d?.length > 1 && old.d[0] === d ? old.d : old?.d?.[0] === -1 && d === 30 ? [-1] : [d]; v.pt = F.pt; } if (F.w === 'm') v.per = F.per || 'month'; if (F.w === 'p') v.p = F.p.length ? F.p : null;
+  if (old?.parts && x === (old.x || '')) v.parts = old.parts; else if (old?.parts) v.parts = null; S.set('s/act/' + id, { ...S.get('s/act/' + id), ...v, del: 0 }); if (old && !old.own) S.set('s/rev/' + id, 1); F = null; toast(old ? 'انحفظ التعديل' : 'انضاف'); history.back();
+};
+
+// ---------- السجل
+export function logPage(o) {
+  const n = A.today(), set = A.activeDays(), [y, m] = (o.m || `${n.h.y}-${n.h.m}`).split('-').map(Number), s0 = T.hkey(y, m, 1), len = T.monthLen(y, m), to = plus(s0, len - 1); let c = '<div></div>'.repeat(T.wday(s0)), days = 0, pages = 0; const score = d => { let k = 0; for (const p of A.PR) if (A.taqDone(d, p[0])) k++; const g = A.general(d); return (k + g.filter(a => (a.sl || ['']).every(s => A.state(a, d, { sl: s }).ok)).length) / (5 + g.length); };
+  for (let i = 0; i < len; i++) { const d = plus(s0, i), f = d > n.day, a = set.has(d), pg = f ? 0 : A.pagesOn(d); if (a && !f) days++; pages += pg; c += `<button class="dy ${d === n.day ? 'td' : ''} ${f ? 'ft' : ''}" ${f ? 'disabled' : `data-go="/day/${d}"`} style="${a ? `background:rgba(var(--pr),${(.1 + score(d) * .3).toFixed(2)})` : ''};height:54px"><small>${ar(+d.slice(8))}</small><b>${ar(i + 1)}</b></button>`; }
+  const tq = A.PR.reduce((s, p) => { for (let i = 0; i < len; i++) { const d = plus(s0, i); if (d <= n.day && A.taqDone(d, p[0])) s++; } return s; }, 0), tot = [...new Set([...S.acts()].map(k => k.split(/[.@]/)[0]))].map(id => { const a = A.act(id); return a && a.w !== 'p' && [a, keysOf(a).reduce((s, k) => s + S.total(k[0], s0, to), 0)]; }).filter(x => x && x[1] && (x[0].n || 1) > 1).sort((a, b) => b[1] - a[1]);
+  const k = 'lg', op = seen[k], show = op ? tot : tot.slice(0, 5);
+  return { nav: 0, html: top('السجل') + `<div class="ct two2"><div><div class="st4"><div class="cd"><b>${ar(A.streak(n.day, set))}</b><span>أيام متواصلة</span></div><div class="cd"><b>${ar(days)}</b><span>يوم سويت فيه أعمال، ${MONTHS[m]}</span></div><div class="cd"><b>${ar(tq)}</b><span>تعقيب صلاة كامل</span></div><div class="cd"><b>${N(pages)}</b><span>صفحة قريتها</span></div></div><div class="cd gr">${monthNav(y, m, x => `/log?m=${x}`)}${WDH}<div class="g7">${c}</div><p style="font-size:12.500px;color:var(--mu);text-align:center;margin-top:10px">اضغط أي يوم وتعدله. اللون أغمق إذا سويت أكثر.</p></div></div><div>${head('مجموع ' + MONTHS[m])}<div class="cd ls">${show.map(([a, v]) => `<button class="mrow" data-go="/hist/${a.id}?m=${y}-${m}"><b style="font:600 15px Plex">${esc(a.t)}</b><span style="font-weight:700;color:var(--ink);font-size:16px">${N(v)}</span></button>`).join('') || '<div class="emp">ما في شي مكتوب بهالشهر للحين.</div>'}${tot.length > 5 ? `<button class="more" data-do="more" data-k="lg">${op ? 'عرض أقل' : `عرض المزيد (${ar(tot.length - 5)})`}</button>` : ''}</div></div></div>` };
+}
