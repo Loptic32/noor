@@ -37,8 +37,9 @@ export function state(a, day, { sl, p, h } = {}) {
 export const listKey = a => a.w === 'g' ? 'g' : a.w === 'm' ? 'm' + a.m : a.w === 'p' ? 'p' : `d${a.m}-${a.d[0]}${a.pt || 'd'}`;
 function ordered(a, k) { const o = S.get('s/ord/' + k); if (!o) return a; const i = id => { const q = o.indexOf(id); return q < 0 ? 1e4 : q; }; return a.map((x, j) => [x, i(x.id) + j / 1e3]).sort((x, y) => x[1] - y[1]).map(x => x[0]); }
 export const general = (day, sl) => ordered(allActs().filter(a => a.w === 'g' && (!a.wd || a.wd.includes(T.wday(day))) && (!sl || !a.sl || a.sl.includes(sl))), 'g');
-export const month = m => ordered(allActs().filter(a => a.w === 'm' && a.m === m), 'm' + m);
-const dayHit = (a, h) => a.m === h.m && (a.d.includes(h.d) || a.d.includes(-1) && h.d === h.len);
+// بدون يوم: كل القائمة للترتيب. مع يوم ووقت: بس الي ينسوى الحين (أعمال الليل بالليل، والجمعة يوم الجمعة)
+export const month = (m, day, sl) => ordered(allActs().filter(a => a.w === 'm' && a.m === m && (!day || (!a.wd || a.wd.includes(T.wday(day))) && (!sl || !a.sl || a.sl.includes(sl)))), 'm' + m);
+const dayHit = (a, h) => a.m === h.m && (a.wk === undefined || T.wday(T.hkey(h.y, h.m, h.d)) === a.wk) && (a.d.includes(h.d) || a.d.includes(-1) && h.d === h.len);
 export const special = (h, pt) => ordered(allActs().filter(a => a.w === 'd' && dayHit(a, h) && (a.pt || 'd') === pt), `d${h.m}-${h.d}${pt}`);
 export const taq = p => ordered(allActs().filter(a => a.w === 'p' && (!a.p || a.p.includes(p))), 'p-' + p);
 export const orderKey = { g: () => 'g', m: h => 'm' + h.m, d: (h, pt) => `d${h.m}-${h.d}${pt}`, p: p => 'p-' + p };

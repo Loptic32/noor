@@ -74,7 +74,7 @@ button,input,textarea,select{font:inherit;color:inherit;border:0;background:none
 .mrow{display:flex;align-items:center;min-height:56px;width:100%;border-bottom:1px solid var(--hr);font-size:15px;text-align:right}.mrow:last-child{border:0}.mrow b{flex:1;font:700 20px Amiri}.mrow span{color:var(--mu);font-size:13.500px}.tg{font-size:12px!important;font-weight:600;border-radius:20px;padding:3px 11px;margin-right:12px;background:var(--gd);color:var(--gdt)!important;white-space:nowrap}.tg.ok{background:var(--ok);color:var(--okt)!important}
 
 /* التعقيبات واحد واحد */
-.tz{text-align:center;padding:27px 24px 24px}.tz small{font-size:13px;color:var(--mu)}.tz h3{font:700 28px/1.5 Amiri}.tz .txt0{font:400 21px/1.95 Amiri;white-space:pre-line;margin:4px 0 6px}.tz .txt0.q{font-family:'Amiri Quran',Amiri;line-height:2.1}.tz .lng{text-align:justify;text-align-last:center}
+.tz{text-align:center;padding:27px 24px 24px}.tz small{font-size:13px;color:var(--mu)}.tz h3{font:700 28px/1.5 Amiri}.tz .txt0{font:400 21px/1.95 Amiri;white-space:pre-line;margin:4px 0 6px}.tz .txt0 p{white-space:pre-line}.tz .txt0 .q{font-family:'Amiri Quran',Amiri;line-height:2.1}.tz .lng p:not(.hn){text-align:justify;text-align-last:center}.tz .note{font:400 13.500px/1.8 Plex;color:var(--mu);margin-bottom:6px}.hn,.dk .hn{font:500 14.500px/1.95 Plex;color:var(--mu);margin:12px 0 6px;white-space:pre-line}.hn:first-child{margin-top:0}
 .t3{display:flex;gap:8px;padding:8px 0 0}.t3 div{flex:1;border-radius:14px;background:var(--c2);padding:9px 2px}.t3 b{display:block;font:700 18px/1.5 Amiri}.t3 span{font-size:12.500px;color:var(--mu)}.t3 .ok{background:var(--gd)}.t3 .nw{background:var(--p);color:var(--on)}.t3 .nw span{color:inherit;opacity:.85}
 .tap{margin:18px auto 6px;min-width:92px;height:92px;border-radius:50%;background:var(--p);color:var(--on);display:grid;place-items:center;font-weight:700;font-size:26px;box-shadow:0 0 0 5px var(--c),0 0 0 6.500px var(--g)}.tap.wr{border-radius:46px;padding:0 26px;font-size:19px;height:64px}.tz .skip{display:flex;justify-content:space-between;margin:8px -10px -10px}.tz .skip button{font-size:14px;font-weight:600;color:var(--p);min-height:44px;padding:0 12px;display:flex;align-items:center;gap:4px}.tz .skip button:disabled{opacity:.3}
 
@@ -102,7 +102,7 @@ button,input,textarea,select{font:inherit;color:inherit;border:0;background:none
   .ct{max-width:760px;padding-left:22px;padding-right:22px}
   .hm .ct{max-width:1160px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:14px 20px;align-items:start}.hm .c1,.hm .c2{display:flex;flex-direction:column;gap:12px}.hm .c2{padding-top:60px}.hm .sc{max-height:56vh}
   .ct.two2{max-width:1160px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px 20px;align-items:start}.two2>div{display:flex;flex-direction:column;gap:12px}
-  .tp{height:110px}.lg{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}.dc h1{font-size:36px}.sheet{margin:auto;border-radius:26px}.cx{height:70px}.cx b{font-size:20px}.cx small{font-size:11px}
+  .tp{height:110px}.tp:has(+.ct.two2) .tb{max-width:1128px}.lg{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}.dc h1{font-size:36px}.sheet{margin:auto;border-radius:26px}.cx{height:70px}.cx b{font-size:20px}.cx small{font-size:11px}
 }
 @media (max-width:759px){.c1,.c2,.two2>div{display:contents}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
