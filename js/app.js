@@ -3,12 +3,13 @@ const V = $('#v'), NV = $('#n'); const SKY = { fajr: '#17224F', day: '#2F80C6', 
 if (location.hostname === 'localhost') { const t = new URLSearchParams(location.search).get('now'); if (t) A.setClock(t); globalThis.noor = { S, A, T }; }
 
 // ---------- شاشة الفتح: الآية تنكتب
+// ثانية وحدة بالضبط: ٨ أعشار للآية و٢ للانتقال
 function splash(n) {
   try { if (sessionStorage.noorOpen) return; sessionStorage.noorOpen = 1; } catch {} const w = innerWidth >= 760 && innerWidth > innerHeight, d = document.createElement('div'), b = n.cur.m <= 2 ? 'b' : ''; d.id = 'sp'; d.setAttribute('aria-label', 'يهدي الله لنوره من يشاء');
   d.style.backgroundImage = `url(img/sky${w ? 'w' : 't'}-${n.part}.webp)`; d.innerHTML = `${n.part === 'night' || n.part === 'fajr' ? moon(n.cur.d, 42) : ''}<img class="bh" src="img/sc${w ? 'w' : ''}${b}-${n.part}.webp" alt="">` + '<div class="ay"><i class="l1"></i><i class="l2"></i></div>'; document.body.append(d);
-  const end = () => { if (d.classList.contains('out')) return; d.classList.add('out'); setTimeout(() => d.remove(), 480); }; d.onclick = end; const im = new Image(); im.src = 'img/ayah.webp'; const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const end = () => { if (d.classList.contains('out')) return; d.classList.add('out'); setTimeout(() => d.remove(), 200); }; d.onclick = end; setTimeout(end, 800); const im = new Image(); im.src = 'img/ayah.webp'; const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
   for (const i of $$('.ay i', d)) if (!calm) { i.style.webkitMaskPosition = i.style.maskPosition = '0 0'; } else i.style.webkitMaskPosition = i.style.maskPosition = '100% 0';
-  Promise.race([im.decode().catch(() => {}), new Promise(r => setTimeout(r, 1500))]).then(() => { if (!calm) { $('.l1', d).style.animation = 'wr 1.35s cubic-bezier(.4,.1,.6,.9) .15s both'; $('.l2', d).style.animation = 'wr .95s cubic-bezier(.4,.1,.6,.9) 1.35s both'; } setTimeout(end, calm ? 1200 : 3100); });
+  Promise.race([im.decode().catch(() => {}), new Promise(r => setTimeout(r, 200))]).then(() => { if (!calm) { $('.l1', d).style.animation = 'wr .36s linear both'; $('.l2', d).style.animation = 'wr .28s linear .3s both'; } });
 }
 
 // ---------- الصفحات
@@ -52,7 +53,7 @@ const beat = () => { const k = theme(); if (k !== tick) { tick = k; later(); } }
 
 (async () => {
   await S.open(); A.starts(); history.replaceState({ i: 0 }, ''); if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; const n = A.today(); if ((location.hash.slice(1) || '/') === '/') splash(n); tick = theme();
-  const more = await Promise.allSettled([import('./library.js'), import('./settings.js')]); for (const m of more) if (m.status === 'fulfilled') m.value.init?.({ route, render: later, retheme }); else console.warn(m.reason);
+  const more = await Promise.allSettled([import('./library.js'), import('./settings.js')]); await Promise.allSettled(more.map(m => m.status === 'fulfilled' ? m.value.init?.({ route, render: later, retheme }) : console.warn(m.reason)));   // ننتظر صفحات الكتب تجهز، عشان يفتح على نفس المكان الي تسكر فيه
   ready = true; render(); try { navigator.storage?.persist?.(); } catch {}
   if ('serviceWorker' in navigator && isSecureContext && !/[?&]now=/.test(location.search)) { const r = await navigator.serviceWorker.register('sw.js'); navigator.serviceWorker.addEventListener('message', e => { if (e.data?.go) location.href = e.data.go; }); let had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) toast('في نسخة أحدث', 'حدّث', () => location.reload()); had = true; }); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') r.update().catch(() => {}); }); }
 })();

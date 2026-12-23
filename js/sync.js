@@ -25,7 +25,7 @@ async function run() {
       const rows = S.dirty().filter(r => own || !S.isShared(r.k)).slice(0, 400), r = await (await call('/rest/v1/rpc/sync', { body: { p_rows: rows.map(({ k, v, t }) => ({ k, v, t })), p_since: S.get('l/cur', 0) } })).json(); S.set('l/role', r.role); if (r.role === 'pending') { say('pending'); return; }
       S.clean(rows); S.apply(r.rows); S.set('l/cur', r.cur); if (r.members) S.set('l/members', r.members); more = r.more || S.dirty().some(x => own || !S.isShared(x.k)) && rows.length === 400; if (rows.length && !r.more && S.dirty().length && rows.length < 400) more = false;
     }
-    last = Date.now(); say('ok'); plans?.();
+    last = Date.now(); say('ok'); plans?.(); uploadAll();
   } catch (e) { console.warn('sync', e); say(e.status === 401 ? 'out' : navigator.onLine ? 'err' : 'wait'); }
 }
 let tm = 0; const soon = (ms = 1500) => { clearTimeout(tm); tm = setTimeout(sync, ms); };
@@ -36,12 +36,20 @@ export const rpc = async (f, body) => (await call('/rest/v1/rpc/' + f, { body })
 // ---------- ملفات الكتب
 const path = id => (S.get('s/book/' + id) ? 'shared/' : S.get('l/auth').id + '/') + id + '.pdf';
 const ready = () => cloud() && !!S.get('l/auth') && S.get('l/role') !== 'pending';
-async function upload(id) { if (!ready()) return; const k = S.get('s/book/' + id) ? 's/book/' + id : 'mb/' + id, b = S.get(k); if (!b || b.up || S.isShared(k) && S.get('l/role') !== 'owner') return; const f = await S.file('pdf/' + id); if (!f) return; try { await call('/storage/v1/object/books/' + path(id), { raw: f, headers: { 'content-type': 'application/pdf', 'x-upsert': 'true' } }); S.set(k, { ...S.get(k), up: 1 }); } catch (e) { console.warn('upload', id, e); } }
-export async function uploadAll() { if (!ready()) return; for (const [id] of [...S.list('s/book/'), ...S.list('mb/')]) if (hasFile(id)) await upload(id); }
+// الرفع واحد واحد، والي ينقطع يكمل بروحه مع المزامنة الجاية (وننتظر أكثر كل ما فشل)
+const MAX = 50 * 1024 * 1024, tryAt = new Map(); let upq = null;
+const waiting = (k, b) => ready() && !b.up && !b.big && (!S.isShared(k) || S.get('l/role') === 'owner');
+const next = () => [...S.list('s/book/').map(([id, b]) => ['s/book/' + id, id, b]), ...S.list('mb/').map(([id, b]) => ['mb/' + id, id, b])].find(([k, id, b]) => waiting(k, b) && hasFile(id) && (tryAt.get(id)?.at || 0) <= Date.now());
+async function upload(k, id) {
+  const f = await S.file('pdf/' + id); if (!f) { tryAt.set(id, { at: Infinity }); return; } if (f.size > MAX) { S.set(k, { ...S.get(k), big: 1 }); return; }
+  try { await call('/storage/v1/object/books/' + path(id), { raw: f, headers: { 'content-type': 'application/pdf', 'x-upsert': 'true' } }); if (S.get(k)) S.set(k, { ...S.get(k), up: 1 }); tryAt.delete(id); }
+  catch (e) { console.warn('upload', id, e); const n = (tryAt.get(id)?.n || 0) + 1; tryAt.set(id, { n, at: Date.now() + Math.min(60, 2 ** n) * 60000 }); }
+}
+export function uploadAll() { return upq ??= (async () => { for (let x; navigator.onLine && (x = next());) await upload(x[0], x[1]); })().finally(() => { upq = null; }); }
 async function download(id, prog) { const r = await call('/storage/v1/object/authenticated/books/' + path(id), { method: 'GET' }), tot = +r.headers.get('content-length') || S.get('s/book/' + id)?.size || 1, rd = r.body.getReader(), parts = []; let n = 0, p = -1; for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; const q = Math.min(99, Math.floor(n / tot * 100)); if (q >= p + 3) prog?.(p = q); } await S.saveFile('pdf/' + id, new Blob(parts, { type: 'application/pdf' })); }
-const remove = id => { if (ready()) call('/storage/v1/object/books/shared/' + id + '.pdf', { method: 'DELETE' }).catch(() => {}); };
+const remove = (id, own) => { if (ready()) call('/storage/v1/object/books/' + (own ? S.get('l/auth').id : 'shared') + '/' + id + '.pdf', { method: 'DELETE' }).catch(() => {}); };
 
 export function init() {
-  if (!cloud()) return; setCloud({ ready, upload, download, remove }); say(S.get('l/auth') ? 'ok' : 'out');
-  S.on(k => { if (k !== '*' && !S.isLocal(k)) soon(); }); addEventListener('online', () => soon(200)); addEventListener('offline', () => say('wait')); document.addEventListener('visibilitychange', () => { document.visibilityState === 'visible' ? soon(100) : S.get('l/auth') && S.dirty().length && sync(); }); setInterval(() => { if (document.visibilityState === 'visible') sync(); }, 45000); sync().then(uploadAll);
+  if (!cloud()) return; setCloud({ ready, upload: uploadAll, waiting, download, remove }); say(S.get('l/auth') ? 'ok' : 'out');
+  S.on(k => { if (k !== '*' && !S.isLocal(k)) soon(); }); addEventListener('online', () => soon(200)); addEventListener('offline', () => say('wait')); document.addEventListener('visibilitychange', () => { document.visibilityState === 'visible' ? soon(100) : S.get('l/auth') && S.dirty().length && sync(); }); setInterval(() => { if (document.visibilityState === 'visible') sync(); }, 45000); sync(); addEventListener('online', () => tryAt.clear());
 }
