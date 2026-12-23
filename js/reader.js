@@ -1,5 +1,5 @@
 // قارئ الكتب
-import * as S from './store.js'; import * as A from './acts.js'; import { ar } from './time.js'; import { H, top, go, owner } from './pages.js'; import { $, $$, ico, esc, toast, sheet, askText, confirmBox } from './ui.js'; import { openPdf, draw } from './pdf.js'; import { INDEX } from '../data/index.js';
+import * as S from './store.js'; import * as A from './acts.js'; import { ar } from './time.js'; import { H, top, go, owner } from './pages.js'; import { $, $$, ico, esc, toast, sheet, askText, confirmBox, norm } from './ui.js'; import { openPdf, draw } from './pdf.js'; import { INDEX } from '../data/index.js';
 const MODES = [{ n: 'نهاري', b: [255, 255, 255], f: [27, 27, 27], s: '#F1F1F1', a: [23, 69, 138], h: '#FFD94D' }, { n: 'ورقي', b: [243, 230, 203], f: [59, 42, 24], s: '#E9D8B5', a: [138, 90, 30], h: '#F0B93A' }, { n: 'ليلي', b: [21, 27, 46], f: [239, 230, 210], s: '#222A44', a: [233, 199, 117], h: '#E9C775' }];
 const STEP = [1, 1.5, 2, 2.5], STN = ['الحجم الأصلي', 'أكبر مرة ونص', 'أكبر مرتين', 'أكبر مرتين ونص'], css = c => `rgb(${c})`;
 const lut = (f, b) => { const o = new Uint32Array(256); for (let i = 0; i < 256; i++) { const m = k => Math.round(f[k] + (b[k] - f[k]) * i / 255); o[i] = (255 << 24 | m(2) << 16 | m(1) << 8 | m(0)) >>> 0; } return o; };
@@ -131,6 +131,5 @@ class Reader {
     if (p) this.jump(p);
   }
 }
-const norm = s => s.replace(/[\u064B-\u0652\u0670ـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').trim();
 const title = (I, p) => { let t = ''; for (const x of I) if (x[1] <= p) t = x[0]; return t; };
 const P0 = { back: () => H.back() };
