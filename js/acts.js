@@ -62,13 +62,15 @@ export const everyDay = () => ordered(allActs().filter(a => a.w === 'g'), 'g');
 export const general = (day, sl) => ordered(allActs().filter(a => a.w === 'g' && (!a.wd || a.wd.includes(T.wday(day))) && (!sl || !a.sl || a.sl.includes(sl))), 'g');
 // بدون يوم: كل القائمة للترتيب. مع يوم ووقت: بس الي ينسوى الحين (أعمال الليل بالليل، والجمعة يوم الجمعة)
 export const month = (m, day, sl) => ordered(allActs().filter(a => a.w === 'm' && a.m === m && (!day || (!a.wd || a.wd.includes(T.wday(day))) && (!sl || !a.sl || a.sl.includes(sl)))), 'm' + m);
-const dayHit = (a, h) => a.m === h.m && (a.wk === undefined || T.wday(T.hkey(h.y, h.m, h.d)) === a.wk) && a.d.some(d => (d < 0 ? h.len + 1 + d : d) === h.d);
+// m = 0 يعني كل شهر، و no الأشهر الي ما يطلع فيها (9) أو أيام منها (10-1)
+const monthHit = (a, h) => a.m === h.m || a.m === 0 && !(a.no || []).some(k => k === String(h.m) || k === `${h.m}-${h.d}`);
+const dayHit = (a, h) => monthHit(a, h) && (a.wk === undefined || T.wday(T.hkey(h.y, h.m, h.d)) === a.wk) && a.d.some(d => (d < 0 ? h.len + 1 + d : d) === h.d);
 export const special = (h, pt) => ordered(allActs().filter(a => a.w === 'd' && dayHit(a, h) && (a.pt || 'd') === pt), `d${h.m}-${h.d}${pt}`);
 // تعقيب ينقال بشهر معين بس (mo). المغرب والعشا يتبعون اليوم الهجري الجاي. بدون يوم: كل القائمة
 const prMonth = (day, p) => T.hijri(p === 'maghrib' || p === 'isha' ? T.add(day, 1) : day).m;
 export const taq = (p, day) => { const m = day && prMonth(day, p); return ordered(allActs().filter(a => a.w === 'p' && (!a.p || a.p.includes(p)) && (!day || !a.mo || a.mo.includes(m))), 'p-' + p); };
 export const before = () => ordered(allActs().filter(a => a.w === 'b'), 'b');
-export const moText = a => a.mo ? `بشهر ${a.mo.map(m => MONTHS[m]).join(' و')} بس` : '';
+export const moText = a => a.mo ? `بشهر ${a.mo.map(m => MONTHS[m]).join(' و')} بس` : a.w === 'd' && a.m === 0 ? 'كل شهر' : '';
 // تثبيت صاحب البرنامج يطلع عند الكل لمن يوصّله، والثاني يقدر يغيره عنده
 export const pinned = id => !!(S.get('pin/' + id) ?? own('pin/' + id));
 export const pin = (id, on) => { if (boss()) { S.del('pin/' + id); setOwn('pin/' + id, on ? 1 : null); } else S.set('pin/' + id, on ? 1 : 0); };
