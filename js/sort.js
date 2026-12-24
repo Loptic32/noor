@@ -9,8 +9,8 @@ export function listOf(k) {
   if (k === 'home') return { t: 'مربعات الصفحة الرئيسية', L: A.ordered(HOME, 'home', x => x[0]).filter(x => x[0] !== 'qada' || S.get('set/qhome')).map(([id, t]) => [id, t, '']) };
   if (k === 'g') return { t: 'الأعمال العامة', L: acts(A.everyDay()) };
   if (k === 'b') return { t: 'أذكار قبل الصلاة', L: acts(A.before()) };
-  if (k === 'books') return { t: 'الكتب', L: sorted().map(x => [x.id, x.b.t, x.b.sec || '']), auto: 'الي قريته آخر شي يطلع أول' };
-  if (k === 'secs') return { t: 'أقسام الكتب', L: secs().map(x => [x, x, '']), auto: 'حسب الحروف' };
+  if (k === 'books') return { t: 'الكتب', L: sorted().map(x => [x.id, x.b.t, [x.b.sec, x.br ? 'للتصفح' : ''].filter(Boolean).join('، ')]), auto: 'الي قريته آخر شي يطلع أول', mine: 1 };
+  if (k === 'secs') return { t: 'أقسام الكتب', L: secs().map(x => [x, x, '']), auto: 'حسب الحروف', mine: 1 };
   if (m = k.match(/^p-(\w+)$/)) return A.PN[m[1]] && { t: 'تعقيبات ' + A.PN[m[1]], L: acts(A.taq(m[1])), pr: 1 };
   if (m = k.match(/^m(\d+)$/)) return { t: 'أعمال ' + A.monthName({ m: +m[1] }), L: acts(A.month(+m[1])) };
   if (m = k.match(/^d(\d+)-(\d+)([nd])$/)) return { t: `أعمال ${m[3] === 'n' ? 'ليلة' : 'يوم'} ${ar(m[2])} ${MONTHS[m[1]]}`, L: acts(A.special({ y: n.cur.y, m: +m[1], d: +m[2], len: T.monthLen(n.cur.y, +m[1]) }, m[3])) };

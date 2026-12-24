@@ -1,5 +1,5 @@
 // منطق الأعمال: شنو يطلع بأي يوم وليلة، والعدادات، والترتيب
-import * as S from './store.js'; import * as T from './time.js'; import { ACTS } from '../data/acts.js'; import { OLD } from '../data/old.js'; import { MONTHS, EVENTS } from '../data/events.js';
+import * as S from './store.js'; import * as T from './time.js'; import { ACTS } from '../data/acts.js'; import { OLD } from '../data/old.js'; import { MONTHS, EVENTS } from '../data/events.js'; import { BOOKS } from '../data/books.js';
 export const PR = [['fajr', 'الفجر', 'fajr'], ['dhuhr', 'الظهر', 'day'], ['asr', 'العصر', 'asr'], ['maghrib', 'المغرب', 'maghrib'], ['isha', 'العشاء', 'night']];
 export const PN = Object.fromEntries(PR.map(p => [p[0], p[1]]));
 export const PLACE = { lat: 29.3759, lon: 47.9774, name: 'الكويت' };
@@ -53,17 +53,18 @@ export function state(a, day, { sl, p, h } = {}) {
 }
 
 // ---------- القوائم
-// ترتيب صاحب البرنامج يطلع عند الكل. علامات الكتب بس حق كل شخص بروحه
-const mineOrd = k => k.startsWith('bm/');
-export const ordGet = k => mineOrd(k) ? S.get('ord/' + k) : own('ord/' + k), ordSet = (k, v) => mineOrd(k) ? S.set('ord/' + k, v ?? null) : setOwn('ord/' + k, v);
+// ترتيب الأعمال حق صاحب البرنامج، ويوصل للباجي لمن يوصّله. ترتيب الكتب وأقسامها وعلاماتها حق كل شخص بروحه
+const mineOrd = k => k.startsWith('bm/') || k === 'books' || k === 'secs';
+export const ordGet = k => mineOrd(k) ? S.get('ord/' + k) ?? (boss() ? own('ord/' + k) : undefined) : own('ord/' + k), ordSet = (k, v) => mineOrd(k) ? S.set('ord/' + k, v ?? null) : setOwn('ord/' + k, v);
 export function ordered(a, k, id = x => x.id, fresh = 1e4) { const o = ordGet(k); if (!o) return a; const i = new Map(o.map((x, j) => [x, j])); return a.map((x, j) => [x, (i.get(id(x)) ?? fresh) + j / 1e3]).sort((x, y) => x[1] - y[1]).map(x => x[0]); }
 export const marks = id => ordered(S.list(`bm/${id}/`).sort((a, b) => a[0] - b[0]), 'bm/' + id, x => x[0]);
 export const everyDay = () => ordered(allActs().filter(a => a.w === 'g'), 'g');
 export const general = (day, sl) => ordered(allActs().filter(a => a.w === 'g' && (!a.wd || a.wd.includes(T.wday(day))) && (!sl || !a.sl || a.sl.includes(sl))), 'g');
 // أيام ما يطلع فيها العمل: no فيها شهر كامل '9' أو يوم '10-1'
-const off = (a, h) => (a.no || []).some(k => k === String(h.m) || k === `${h.m}-${h.d}`);
+// w: اليوم بالأسبوع حق الصيام الي ثلاث أيام ورا بعض. إذا طاح العيد بواحد منهم ما يطلعون الثلاثة
+const off = (a, h, w) => (a.no || []).some(k => k === String(h.m) || (w == null ? k === `${h.m}-${h.d}` : a.wd.some(x => k === `${h.m}-${h.d + x - w}`)));
 // بدون يوم: كل القائمة للترتيب. مع يوم ووقت: بس الي ينسوى الحين (أعمال الليل بالليل، والجمعة يوم الجمعة)
-export const month = (m, day, sl) => ordered(allActs().filter(a => a.w === 'm' && a.m === m && (!day || !off(a, T.hijri(day)) && (!a.wd || a.wd.includes(T.wday(day))) && (!sl || !a.sl || a.sl.includes(sl)))), 'm' + m);
+export const month = (m, day, sl) => ordered(allActs().filter(a => a.w === 'm' && a.m === m && (!day || (!a.wd || a.wd.includes(T.wday(day))) && !off(a, T.hijri(day), a.wd && T.wday(day)) && (!sl || !a.sl || a.sl.includes(sl)))), 'm' + m);
 // m = 0 يعني كل شهر
 const monthHit = (a, h) => (a.m === h.m || a.m === 0) && !off(a, h);
 const dayHit = (a, h) => monthHit(a, h) && (a.wk === undefined || T.wday(T.hkey(h.y, h.m, h.d)) === a.wk) && a.d.some(d => (d < 0 ? h.len + 1 + d : d) === h.d);
@@ -84,12 +85,16 @@ export const events = h => (EVENTS[h.m] || []).filter(e => e[0] === h.d || e[0] 
 export const headline = h => { const e = events(h); return (e.find(x => x[3]) || [])[2] || (h.d >= 13 && h.d <= 15 && [7, 8, 9].includes(h.m) ? 'من الأيام البيض' : ''); };
 export const monthName = h => (['رجب', 'شعبان', 'رمضان'].includes(MONTHS[h.m]) ? 'شهر ' : '') + MONTHS[h.m];
 
-// ---------- الكتب: s/book مشترك، و mb كتب الشخص الثاني بروحه
-export const book = id => S.get('s/book/' + id) || S.get('mb/' + id);
-export const books = () => [...S.list('s/book/').map(([id, b]) => ['s/book/' + id, id, b]), ...S.list('mb/').map(([id, b]) => ['mb/' + id, id, b])];
+// ---------- الكتب: كل حساب كتبه بروحه (mb/…). s/book مكانها القديم عند صاحب البرنامج، و sync.js ينقلها لحسابه
+export const book = id => S.get('mb/' + id) || (boss() ? S.get('s/book/' + id) : undefined);
+export const books = () => { const L = S.list('mb/').map(([id, b]) => ['mb/' + id, id, b]), h = new Set(L.map(x => x[1])); return boss() ? [...L, ...S.list('s/book/').filter(x => !h.has(x[0])).map(([id, b]) => ['s/book/' + id, id, b])] : L; };
+// كتاب للتصفح: ما ينحسب من القراءة. كتب الأعمال جذي من البداية، وصاحبها يغيرها من صفحة الكتب (br)
+export const browse = id => { const b = book(id)?.br; return b == null ? id in BOOKS : !!b; };
+// الكتاب الي قاعد يقراه: آخر واحد فتحه، غير كتب التصفح
+export const reading = () => { const ok = id => id && book(id) && !browse(id), l = S.get('last'); return ok(l) ? l : books().map(x => x[1]).filter(id => ok(id) && S.get('b/' + id)).sort((a, b) => S.rec('b/' + b).t - S.rec('b/' + a).t)[0]; };
 
 // ---------- السجل
-export function activeDays() { const s = new Set(); for (const id of S.acts()) for (const [d, v] of S.days(id)) if (v > 0) s.add(d); for (const [k, v] of S.list('rp/')) if (v.length) s.add(k.split('/')[0]); return s; }
+export function activeDays() { const s = new Set(); for (const id of S.acts()) for (const [d, v] of S.days(id)) if (v > 0) s.add(d); for (const [k, v] of S.list('rp/')) { const [d, b] = k.split('/'); if (v.length && !browse(b)) s.add(d); } return s; }
 export function streak(day, set = activeDays()) { let n = 0, d = set.has(day) ? day : T.add(day, -1); while (set.has(d)) { n++; d = T.add(d, -1); } return n; }
-export const pagesOn = day => S.list(`rp/${day}/`).reduce((m, [k, v]) => { const b = k.split('/')[0]; for (const p of v) m.add(b + ':' + p); return m; }, new Set()).size;
+export const pagesOn = day => S.list(`rp/${day}/`).reduce((m, [k, v]) => { const b = k.split('/')[0]; if (!browse(b)) for (const p of v) m.add(b + ':' + p); return m; }, new Set()).size;
 export function markPage(day, book, p) { const k = `rp/${day}/${book}/${S.get('l/dev')}`, a = S.get(k, []); if (!a.includes(p)) S.set(k, [...a, p].sort((x, y) => x - y)); }
