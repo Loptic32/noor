@@ -109,10 +109,9 @@ H.taqInc = e => { const { a, c, s } = ctx(e); if (!s.ok || s.free) S.addCount(c.
 H.all = e => { const { a, c, s } = ctx(e), nx = e.dataset.nx, was = s.v; S.setCount(c.day, s.key, Math.max(s.n || 1, was)); buzz([18, 50, 30]); if (nx) nextUp(a, c); toast(`خلصت ${a.t}`, 'تراجع', () => { S.setCount(c.day, s.key, was); if (nx) { cur = { w: a.w, p: c.p, day: c.day, id: a.id, see: 1 }; redraw(1); } }); };
 
 // ---------- صفحة الذكر
-const mine = id => /^[gq]-|^b-atawajjah$/.test(id);                  // نصه من ملف صاحب البرنامج، والباجي من الكتب
-const needRv = a => !a.own && (a.x || a.r) && !S.get('s/rev/' + a.id);
-const rvTag = a => needRv(a) && owner() ? '<small style="display:block;margin-top:4px"><span class="tg">للمراجعة</span></small>' : '';
-H.rev = e => { S.set('s/rev/' + e.dataset.id, 1); toast('زين، راجعته'); };
+export const dqText = t => esc(t).replace(/«([^»]+)»/g, '«<b>$1</b>»');   // الكلمات الي عليها الشك تطلع بخط الأدعية، عشان التشكيل يبين
+const rvTag = a => A.doubt(a) && owner() ? '<small style="display:block;margin-top:4px"><span class="tg">للمراجعة</span></small>' : '';
+H.rev = e => { S.set('s/rev/' + e.dataset.id, A.RV); toast('زين، راجعته'); };
 export const ticks = (n, on) => { let s = ''; for (let i = 0; i < n; i++) { const a = (-90 + i * 360 / n) * Math.PI / 180, o = i < on; s += `<line x1="${(115 + 94 * Math.cos(a)).toFixed(1)}" y1="${(115 + 94 * Math.sin(a)).toFixed(1)}" x2="${(115 + 106 * Math.cos(a)).toFixed(1)}" y2="${(115 + 106 * Math.sin(a)).toFixed(1)}" stroke="${o ? '#F1C96F' : '#fff'}" stroke-opacity="${o ? 1 : .2}" stroke-width="2.600" stroke-linecap="round"/>`; } return s; };
 export function actPage(id, o) {
   const a = A.act(id); if (!a) return { nav: 2, html: top('الذكر') + '<div class="ct"><div class="cd ls"><div class="emp">هالعمل انحذف.</div></div></div>' };
@@ -128,7 +127,7 @@ export function actPage(id, o) {
   const txt = `<div class="cd dk">${frame}${a.parts ? parts(a, s.v) : bodyText(a)}${a.note ? `<p class="note">${esc(a.note)}</p>` : ''}</div>`;
   const so = [a.b, ...(a.b2 || [])].filter(Boolean).map(([b, pg]) => `<div class="so"><span>${esc(BOOKS[b]?.t || A.book(b)?.t || 'كتاب')}، ص ${ar(pg)}</span><button data-do="page" data-b="${b}" data-p="${pg}">افتح الصفحة ${ico('left', 14, 2.2)}</button></div>`).join('') + (a.sc && !a.r ? `<div class="so"><span>${esc(ar(a.sc))}</span></div>` : '');
   const riw = a.r || so ? `<div class="cd rv">${a.r ? `<h3>الرواية</h3>${riwaya(a)}` : ''}${so}</div>` : '';
-  const rv = needRv(a) && owner() ? `<div class="rvw"><span>${mine(id) ? 'كتبت النص من ملفك، والي ناقص فيه كملته من الكتاب.' : 'كتبت النص من صفحة الكتاب. قارنه بالصفحة،'} ${mine(id) ? 'إذا' : 'وإذا'} في خطأ عدله من القلم فوق.</span><button data-do="rev" data-id="${id}">راجعته</button></div>` : '';
+  const rv = A.doubt(a) && owner() ? `<div class="rvw"><p>${dqText(A.doubt(a))}</p><span>إذا صح اضغط «راجعته»، وإذا غلط عدله بالقلم.</span><button data-do="rev" data-id="${id}">راجعته</button></div>` : '';
   const when = a.w === 'd' && fut && on === false ? '' : '';
   return { nav: -1, html: top(a.t, `<button data-do="pin" data-id="${id}" aria-pressed="${A.pinned(id)}" aria-label="ثبّت" class="${A.pinned(id) ? 'pon' : ''}">${pinIco(A.pinned(id))}</button>${owner() ? tb('pen', `data-go="/add?id=${id}"`, 'عدّل') : ''}`) + `<div class="ct two2"><div>${txt}${rv}${riw}</div><div>${when}${slots}${counter}<button class="ob" data-go="/hist/${id}${q({ p, m: `${h.y}-${h.m}` })}">${ico('cal', 20)}تقويم هذا ${a.x || a.parts ? 'الذكر' : 'العمل'}</button></div></div>` };
 }
@@ -244,7 +243,7 @@ H.fsave = () => {
   if (F.w === 'd') { d = daysOf(F.d, F.de); if (!d.length) { toast('اكتب اليوم من ١ إلى ٣٠'); return; } if (!F.de) d.sort((a, b) => a - b); }
   const v = canon({ ...old, t, x, r: F.r, how: F.how, n: numOf(F.n) || 1, free: F.free, w: F.w, b: F.b ? [F.b, numOf(F.bp) || 1] : null, wd: 'gm'.includes(F.w) ? F.wd : null, sl: F.w === 'g' || F.w === 'm' && (F.per === 'day' || old?.sl) ? ['m', 'n'].filter(k => F.sl.includes(k)) : null, m: F.m, d, pt: F.pt, per: F.per, p: F.p, mo: F.mo, parts: x === (old?.x || '') && !F.free ? old?.parts : null });
   // خانات ما تنعدل من هني تبقى مع العمل الي ضافه صاحب البرنامج
-  if (bs) { const o = canon(bs), df = Object.fromEntries(Object.entries(v).filter(([k, y]) => JSON.stringify(y) !== JSON.stringify(o[k]))); A.setOwn('act/' + id, Object.keys(df).length ? { ...df, e: 1 } : null); S.set('s/rev/' + id, 1); } else A.setOwn('act/' + id, { ...A.own('act/' + id), ...v, del: 0, e: 1 });
+  if (bs) { const o = canon(bs), df = Object.fromEntries(Object.entries(v).filter(([k, y]) => JSON.stringify(y) !== JSON.stringify(o[k]))); A.setOwn('act/' + id, Object.keys(df).length ? { ...df, e: 1 } : null); S.set('s/rev/' + id, A.RV); } else A.setOwn('act/' + id, { ...A.own('act/' + id), ...v, del: 0, e: 1 });
   F = null; toast(old ? 'انحفظ التعديل' : 'انضاف'); history.back();
 };
 

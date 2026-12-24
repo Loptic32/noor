@@ -24,6 +24,8 @@ function table() { if (A) return A; A = new Map(BASE); for (const [id, v] of lis
 // أعمال ما تطلع بالقوائم، مثل القضاء، بس لها تقويم
 export const EXTRA = new Map();
 export const act = id => table().get(id) || EXTRA.get(id)?.(); export const allActs = () => [...table().values()];
+// dq = سبب الشك بالنص، يروح لمن يضغط «راجعته» أو يعدل النص بنفسه. «راجعته» القديمة (١) كانت على كل النصوص، فالجديدة تنحفظ برقم النسخة
+export const RV = 12; export const doubt = a => { const b = BASE.get(a.id); return b?.dq && a.x === b.x && a.how === b.how && same(a.d, b.d) && !(S.get('s/rev/' + a.id) >= RV) ? b.dq : ''; };
 
 // ---------- الحين
 let fake = null; export const setClock = d => { fake = d; };
