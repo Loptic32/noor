@@ -1,7 +1,7 @@
 // التخزين: كل شي ينحفظ بالجهاز أول (يشتغل بدون نت)، وبعدين sync.js يوصله للجهاز الثاني.
-// المفاتيح:  s/… مشترك (صاحب البرنامج بس يعدله)   l/… حق هالجهاز بس   والباقي حق كل شخص بروحه
+// المفاتيح:  s/… مشترك (صاحب البرنامج بس يعدله)   o/… شغل صاحب البرنامج الي ما وصّله للباجي   l/… حق هالجهاز بس   والباقي حق كل شخص بروحه
 let db = null; const M = new Map(), subs = new Set(), C = new Map();   // C: عمل ← يوم ← مجموع
-export const isLocal = k => k.startsWith('l/'), isShared = k => k.startsWith('s/');
+export const isLocal = k => k.startsWith('l/'), isShared = k => k.startsWith('s/'), isOwners = k => k.startsWith('s/') || k.startsWith('o/');
 const req = r => new Promise((a, b) => { r.onsuccess = () => a(r.result); r.onerror = () => b(r.error); });
 
 export async function open(name = 'noor') {

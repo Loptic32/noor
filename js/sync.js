@@ -1,5 +1,5 @@
 // المزامنة مع Supabase: الجهاز يحفظ أول، وبعدين يوصل التغييرات ويجيب الجديد
-import * as S from './store.js'; import { CFG } from './config.js'; import { setCloud, hasFile } from './library.js';
+import * as S from './store.js'; import { CFG } from './config.js'; import { setCloud, hasFile } from './library.js'; import { setOwn } from './acts.js';
 export const cloud = () => !!CFG.url; let state = 'off', last = 0, busy = null, subs = new Set(), again = false; export const status = () => ({ state, last, user: S.get('l/auth')?.email, role: S.get('l/role'), members: S.get('l/members', []) }); export const onStatus = f => subs.add(f); const say = s => { state = s; for (const f of subs) f(s); };
 const J = { 'content-type': 'application/json', apikey: CFG.key };
 class Err extends Error { constructor(m, st) { super(m); this.status = st; } }
@@ -18,19 +18,19 @@ export async function leave() { await sync().catch(() => {}); try { await call('
 // ---------- تبادل: نرسل الي تغير، ونجيب الي تغير من آخر مرة
 export function sync() { if (!cloud() || !S.get('l/auth')) return Promise.resolve(); if (busy) { again = true; return busy; } busy = run().finally(() => { busy = null; if (again) { again = false; soon(); } }); return busy; }
 // أول مرة يدخل فيها الشخص الثاني: نشيل أي أعمال أو ترتيب انسوى بجهازه قبل، وياخذ شغل صاحب البرنامج كامل من الأول
-function fresh() { const o = S.forget('s/').filter(r => r.v != null); S.set('l/shr0', o); S.set('l/cur', 0); S.set('l/shr', 1); }
+function fresh() { S.forget('o/'); const o = S.forget('s/').filter(r => r.v != null); S.set('l/shr0', o); S.set('l/cur', 0); S.set('l/shr', 1); }
 // والكتب الي رفعها بجهازه قبل الموافقة تصير كتبه هو
 function books0() { const o = S.get('l/shr0'); if (!o || S.get('l/role') !== 'member') return; for (const r of o) { const id = r.k.startsWith('s/book/') && r.k.slice(7); if (id && !S.get('s/book/' + id) && !S.get('mb/' + id)) S.set('mb/' + id, { ...r.v, up: undefined }); } S.set('l/shr0', o.filter(r => !r.k.startsWith('s/book/'))); }
-// التثبيت كان حق كل واحد بروحه، والحين تثبيت صاحب البرنامج يطلع عند الكل
-function ownPins() { for (const [id, v] of S.list('pin/')) { if (v) S.set('s/pin/' + id, 1); S.del('pin/' + id); } }
+// تثبيت صاحب البرنامج مع شغله، يوصل للباجي لمن يوصّله
+function ownPins() { for (const [id, v] of S.list('pin/')) { if (v) setOwn('pin/' + id, 1); S.del('pin/' + id); } }
 async function run() {
   if (!navigator.onLine) return say('wait'); say('busy');
   try {
     const own = S.get('l/role') !== 'member' && S.get('l/role') !== 'pending'; let more = true, n = 0;
     while (more && n++ < 80) {
-      const rows = S.dirty().filter(r => own || !S.isShared(r.k)).slice(0, 400), r = await (await call('/rest/v1/rpc/sync', { body: { p_rows: rows.map(({ k, v, t }) => ({ k, v, t })), p_since: S.get('l/cur', 0) } })).json(); S.set('l/role', r.role); if (r.role === 'pending') { say('pending'); return; }
+      const rows = S.dirty().filter(r => own || !S.isOwners(r.k)).slice(0, 400), r = await (await call('/rest/v1/rpc/sync', { body: { p_rows: rows.map(({ k, v, t }) => ({ k, v, t })), p_since: S.get('l/cur', 0) } })).json(); S.set('l/role', r.role); if (r.role === 'pending') { say('pending'); return; }
       if (r.role === 'member' && !S.get('l/shr')) { fresh(); more = true; continue; }
-      S.clean(rows); S.apply(r.rows, r.role === 'member'); S.set('l/cur', r.cur); if (r.members) S.set('l/members', r.members); more = r.more || S.dirty().some(x => own || !S.isShared(x.k)) && rows.length === 400; if (rows.length && !r.more && S.dirty().length && rows.length < 400) more = false;
+      S.clean(rows); S.apply(r.rows, r.role === 'member'); S.set('l/cur', r.cur); if (r.members) S.set('l/members', r.members); more = r.more || S.dirty().some(x => own || !S.isOwners(x.k)) && rows.length === 400; if (rows.length && !r.more && S.dirty().length && rows.length < 400) more = false;
     }
     if (S.get('l/role') === 'owner') ownPins(); else books0();
     last = Date.now(); say('ok'); plans?.(); uploadAll();

@@ -4,14 +4,26 @@ export const PR = [['fajr', 'الفجر', 'fajr'], ['dhuhr', 'الظهر', 'day'
 export const PN = Object.fromEntries(PR.map(p => [p[0], p[1]]));
 export const PLACE = { lat: 29.3759, lon: 47.9774, name: 'الكويت' };
 
-let A = null; S.on(k => { if (k === '*' || k.startsWith('s/act/')) A = null; if (k === '*' || k.startsWith('s/start/')) starts(); });
+// ---------- شغل صاحب البرنامج
+// تعديلاته على الأعمال والترتيب والتثبيت تنحفظ بحسابه هو (o/…) وتمشي بين أجهزته. ما توصل للباجي (s/…) إلا لمن يضغط «وصّلهم»
+const boss = () => S.get('l/role', 'owner') === 'owner', same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+export const own = k => { const o = boss() && S.get('o/' + k); return o ? o.v ?? undefined : S.get('s/' + k); };
+export const setOwn = (k, v) => { if (same(S.get('s/' + k), v)) S.del('o/' + k); else S.set('o/' + k, { v: v ?? null }); };
+export function listOwn(p) { if (!boss()) return S.list('s/' + p); const m = new Map(S.list('s/' + p)); for (const [k, o] of S.list('o/' + p)) if (o.v == null) m.delete(k); else m.set(k, o.v); return [...m].sort((a, b) => a[0] < b[0] ? -1 : 1); }
+// الي تغير وما وصل للباجي: [النوع، المعرّف]
+export const waiting = () => S.list('o/').map(([k, o]) => { const i = k.indexOf('/'), t = k.slice(0, i), id = k.slice(i + 1), was = S.get('s/' + k), v = o.v; return { t, id, kind: t === 'act' ? !v ? 'back' : v.del ? 'del' : !was && !BASE.has(id) ? 'new' : 'edit' : t === 'pin' ? v ? 'pin' : 'unpin' : 'ord', name: v?.t || was?.t || BASE.get(id)?.t }; });
+export const publish = () => { for (const [k, o] of S.list('o/')) { S.set('s/' + k, o.v ?? null); S.del('o/' + k); } };
+
+let A = null; S.on(k => { if (k === '*' || k === 'l/role' || k.startsWith('s/act/') || k.startsWith('o/act/')) A = null; if (k === '*' || k.startsWith('s/start/')) starts(); });
 export const starts = () => T.setStarts(Object.fromEntries(S.list('s/start/')));
 // النسخ القديمة كانت تحفظ العمل كله حتى لو تعدلت خانة وحدة. البصمة تعرف الخانات الي ما تغيرت، فتاخذ النص الجديد
 const hash = v => { const s = JSON.stringify(v ?? null); let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
 const strip = (id, v) => { const o = OLD[id]; return v.e || !o ? v : Object.fromEntries(Object.entries(v).filter(([k, x]) => !(k in o) || o[k] !== hash(x))); };
 const BASE = new Map(ACTS.map(a => [a.id, a])); export const base = id => BASE.get(id);
-function table() { if (A) return A; A = new Map(BASE); for (const [id, v] of S.list('s/act/')) { const o = A.get(id); if (v.del) A.delete(id); else if (o || v.w) A.set(id, { ...o, ...(o ? strip(id, v) : v), id, own: !o }); } return A; }
-export const act = id => table().get(id); export const allActs = () => [...table().values()];
+function table() { if (A) return A; A = new Map(BASE); for (const [id, v] of listOwn('act/')) { const o = A.get(id); if (v.del) A.delete(id); else if (o || v.w) A.set(id, { ...o, ...(o ? strip(id, v) : v), id, own: !o }); } return A; }
+// أعمال ما تطلع بالقوائم، مثل القضاء، بس لها تقويم
+export const EXTRA = new Map();
+export const act = id => table().get(id) || EXTRA.get(id)?.(); export const allActs = () => [...table().values()];
 
 // ---------- الحين
 let fake = null; export const setClock = d => { fake = d; };
@@ -42,8 +54,9 @@ export function state(a, day, { sl, p, h } = {}) {
 
 // ---------- القوائم
 // ترتيب صاحب البرنامج يطلع عند الكل. علامات الكتب بس حق كل شخص بروحه
-export const ordKey = k => (k.startsWith('bm/') ? '' : 's/') + 'ord/' + k;
-export function ordered(a, k, id = x => x.id, fresh = 1e4) { const o = S.get(ordKey(k)); if (!o) return a; const i = new Map(o.map((x, j) => [x, j])); return a.map((x, j) => [x, (i.get(id(x)) ?? fresh) + j / 1e3]).sort((x, y) => x[1] - y[1]).map(x => x[0]); }
+const mineOrd = k => k.startsWith('bm/');
+export const ordGet = k => mineOrd(k) ? S.get('ord/' + k) : own('ord/' + k), ordSet = (k, v) => mineOrd(k) ? S.set('ord/' + k, v ?? null) : setOwn('ord/' + k, v);
+export function ordered(a, k, id = x => x.id, fresh = 1e4) { const o = ordGet(k); if (!o) return a; const i = new Map(o.map((x, j) => [x, j])); return a.map((x, j) => [x, (i.get(id(x)) ?? fresh) + j / 1e3]).sort((x, y) => x[1] - y[1]).map(x => x[0]); }
 export const marks = id => ordered(S.list(`bm/${id}/`).sort((a, b) => a[0] - b[0]), 'bm/' + id, x => x[0]);
 export const everyDay = () => ordered(allActs().filter(a => a.w === 'g'), 'g');
 export const general = (day, sl) => ordered(allActs().filter(a => a.w === 'g' && (!a.wd || a.wd.includes(T.wday(day))) && (!sl || !a.sl || a.sl.includes(sl))), 'g');
@@ -56,9 +69,9 @@ const prMonth = (day, p) => T.hijri(p === 'maghrib' || p === 'isha' ? T.add(day,
 export const taq = (p, day) => { const m = day && prMonth(day, p); return ordered(allActs().filter(a => a.w === 'p' && (!a.p || a.p.includes(p)) && (!day || !a.mo || a.mo.includes(m))), 'p-' + p); };
 export const before = () => ordered(allActs().filter(a => a.w === 'b'), 'b');
 export const moText = a => a.mo ? `بشهر ${a.mo.map(m => MONTHS[m]).join(' و')} بس` : '';
-// تثبيت صاحب البرنامج يطلع عند الكل، والثاني يقدر يغيره عنده
-export const pinned = id => !!(S.get('pin/' + id) ?? S.get('s/pin/' + id));
-export const pin = (id, on) => { if (S.get('l/role', 'owner') === 'owner') { S.del('pin/' + id); S.set('s/pin/' + id, on ? 1 : null); } else S.set('pin/' + id, on ? 1 : 0); };
+// تثبيت صاحب البرنامج يطلع عند الكل لمن يوصّله، والثاني يقدر يغيره عنده
+export const pinned = id => !!(S.get('pin/' + id) ?? own('pin/' + id));
+export const pin = (id, on) => { if (boss()) { S.del('pin/' + id); setOwn('pin/' + id, on ? 1 : null); } else S.set('pin/' + id, on ? 1 : 0); };
 // المثبت أول، بعده الي ما خلص، والي خلص ينزل آخر شي
 export const sort = (a, done) => a.map((x, i) => [x, (done(x) ? 2 : 0) + (pinned(x.id) ? 0 : 1) + i / 1e3]).sort((x, y) => x[1] - y[1]).map(x => x[0]);
 
