@@ -60,10 +60,12 @@ export function ordered(a, k, id = x => x.id, fresh = 1e4) { const o = ordGet(k)
 export const marks = id => ordered(S.list(`bm/${id}/`).sort((a, b) => a[0] - b[0]), 'bm/' + id, x => x[0]);
 export const everyDay = () => ordered(allActs().filter(a => a.w === 'g'), 'g');
 export const general = (day, sl) => ordered(allActs().filter(a => a.w === 'g' && (!a.wd || a.wd.includes(T.wday(day))) && (!sl || !a.sl || a.sl.includes(sl))), 'g');
+// أيام ما يطلع فيها العمل: no فيها شهر كامل '9' أو يوم '10-1'
+const off = (a, h) => (a.no || []).some(k => k === String(h.m) || k === `${h.m}-${h.d}`);
 // بدون يوم: كل القائمة للترتيب. مع يوم ووقت: بس الي ينسوى الحين (أعمال الليل بالليل، والجمعة يوم الجمعة)
-export const month = (m, day, sl) => ordered(allActs().filter(a => a.w === 'm' && a.m === m && (!day || (!a.wd || a.wd.includes(T.wday(day))) && (!sl || !a.sl || a.sl.includes(sl)))), 'm' + m);
-// m = 0 يعني كل شهر، و no الأشهر الي ما يطلع فيها (9) أو أيام منها (10-1)
-const monthHit = (a, h) => a.m === h.m || a.m === 0 && !(a.no || []).some(k => k === String(h.m) || k === `${h.m}-${h.d}`);
+export const month = (m, day, sl) => ordered(allActs().filter(a => a.w === 'm' && a.m === m && (!day || !off(a, T.hijri(day)) && (!a.wd || a.wd.includes(T.wday(day))) && (!sl || !a.sl || a.sl.includes(sl)))), 'm' + m);
+// m = 0 يعني كل شهر
+const monthHit = (a, h) => (a.m === h.m || a.m === 0) && !off(a, h);
 const dayHit = (a, h) => monthHit(a, h) && (a.wk === undefined || T.wday(T.hkey(h.y, h.m, h.d)) === a.wk) && a.d.some(d => (d < 0 ? h.len + 1 + d : d) === h.d);
 export const special = (h, pt) => ordered(allActs().filter(a => a.w === 'd' && dayHit(a, h) && (a.pt || 'd') === pt), `d${h.m}-${h.d}${pt}`);
 // تعقيب ينقال بشهر معين بس (mo). المغرب والعشا يتبعون اليوم الهجري الجاي. بدون يوم: كل القائمة
