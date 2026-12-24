@@ -74,7 +74,7 @@ export function monthStart(y, m) {
 }
 export const monthLen = (y, m) => { const q = unidx(idx(y, m) + 1); return monthStart(q.y, q.m).n - monthStart(y, m).n; };
 export function hijri(k) {
-  const n = num(k); let i = idx(1448, 1) + Math.floor((n - num('2026-06-17')) / 29.530588861) - 1;
+  const n = num(k); if (n !== n) throw new RangeError('تاريخ غلط: ' + k); let i = idx(1448, 1) + Math.floor((n - num('2026-06-17')) / 29.530588861) - 1;
   for (;; i++) { const a = unidx(i), b = unidx(i + 1), s = monthStart(a.y, a.m), e = monthStart(b.y, b.m); if (n >= s.n && n < e.n) return { y: a.y, m: a.m, d: n - s.n + 1, st: s.st, len: e.n - s.n }; if (n < s.n) i -= 2; }
 }
 export const hkey = (y, m, d) => key(monthStart(y, m).n + d - 1);
