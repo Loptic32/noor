@@ -36,7 +36,10 @@ export const list = p => { const o = []; for (const [k, r] of M) if (r.v != null
 // ---------- للمزامنة
 export const dirty = () => [...M.values()].filter(r => r.d);
 export const clean = rows => { for (const r of rows) { const m = M.get(r.k); if (m && m.t === r.t && m.d) { m.d = 0; put(m); } } };
-export function apply(rows) { let n = 0; for (const { k, v, t } of rows) { const o = M.get(k); if (o && o.t >= t) continue; tally(k, o?.v, -1); const r = { k, v, t, d: 0 }; M.set(k, r); tally(k, v, 1); put(r); n++; } if (n) emit('*'); return n; }
+// force: الشخص الثاني ياخذ المشترك (s/) من الخادم دايماً، حتى لو ساعة جهازه مقدمة
+export function apply(rows, force) { let n = 0; for (const { k, v, t } of rows) { const o = M.get(k); if (o && (force && isShared(k) ? o.t === t : o.t >= t)) continue; tally(k, o?.v, -1); const r = { k, v, t, d: 0 }; M.set(k, r); tally(k, v, 1); put(r); n++; } if (n) emit('*'); return n; }
+// يشيل صفوف من الجهاز نفسه بدون ما يعلّم إنها انمسحت
+export function forget(p) { const o = []; for (const [k, r] of [...M]) if (k.startsWith(p)) { M.delete(k); tally(k, r.v, -1); pend.delete(k); o.push(r); } if (db && o.length) { const s = db.transaction('kv', 'readwrite').objectStore('kv'); for (const r of o) s.delete(r.k); } if (o.length) emit('*'); return o; }
 export const all = () => [...M.values()];
 export async function wipe() { M.clear(); C.clear(); pend.clear(); if (db) { const t = db.transaction(['kv', 'files'], 'readwrite'); t.objectStore('kv').clear(); t.objectStore('files').clear(); await new Promise(r => { t.oncomplete = r; }); } }
 

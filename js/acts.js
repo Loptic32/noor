@@ -1,12 +1,16 @@
 // منطق الأعمال: شنو يطلع بأي يوم وليلة، والعدادات، والترتيب
-import * as S from './store.js'; import * as T from './time.js'; import { ACTS } from '../data/acts.js'; import { MONTHS, EVENTS } from '../data/events.js';
+import * as S from './store.js'; import * as T from './time.js'; import { ACTS } from '../data/acts.js'; import { OLD } from '../data/old.js'; import { MONTHS, EVENTS } from '../data/events.js';
 export const PR = [['fajr', 'الفجر', 'fajr'], ['dhuhr', 'الظهر', 'day'], ['asr', 'العصر', 'asr'], ['maghrib', 'المغرب', 'maghrib'], ['isha', 'العشاء', 'night']];
 export const PN = Object.fromEntries(PR.map(p => [p[0], p[1]]));
 export const PLACE = { lat: 29.3759, lon: 47.9774, name: 'الكويت' };
 
 let A = null; S.on(k => { if (k === '*' || k.startsWith('s/act/')) A = null; if (k === '*' || k.startsWith('s/start/')) starts(); });
 export const starts = () => T.setStarts(Object.fromEntries(S.list('s/start/')));
-function table() { if (A) return A; A = new Map(ACTS.map(a => [a.id, a])); for (const [id, v] of S.list('s/act/')) { const o = A.get(id); if (v.del) A.delete(id); else A.set(id, { ...o, ...v, id, own: !o }); } return A; }
+// النسخ القديمة كانت تحفظ العمل كله حتى لو تعدلت خانة وحدة. البصمة تعرف الخانات الي ما تغيرت، فتاخذ النص الجديد
+const hash = v => { const s = JSON.stringify(v ?? null); let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
+const strip = (id, v) => { const o = OLD[id]; return v.e || !o ? v : Object.fromEntries(Object.entries(v).filter(([k, x]) => !(k in o) || o[k] !== hash(x))); };
+const BASE = new Map(ACTS.map(a => [a.id, a])); export const base = id => BASE.get(id);
+function table() { if (A) return A; A = new Map(BASE); for (const [id, v] of S.list('s/act/')) { const o = A.get(id); if (v.del) A.delete(id); else if (o || v.w) A.set(id, { ...o, ...(o ? strip(id, v) : v), id, own: !o }); } return A; }
 export const act = id => table().get(id); export const allActs = () => [...table().values()];
 
 // ---------- الحين
@@ -25,29 +29,40 @@ export const inMonth = (id, h) => S.total(id, ...range(h));
 // بعد مغرب آخر يوم بالشهر، أعمال الشهر الجديد تنحسب على أول يوم فيه
 export const dayFor = (a, n) => a.w === 'm' && n.night && n.hn.m !== n.h.m ? n.nx : n.day;
 
+// أعمال الصلاة (قبلها b وبعدها p) لها عداد حق كل صلاة
+export const byPr = a => a.w === 'p' || a.w === 'b';
 // حالة العمل بيوم معين: v الي سويته، n المطلوب، ok خلص
 export function state(a, day, { sl, p, h } = {}) {
-  if (a.w === 'p') { const v = S.count(day, `${a.id}@${p}`); return { key: `${a.id}@${p}`, v, n: a.n || 1, ok: v >= (a.n || 1) }; }
-  const key = keyOf(a, sl), v = S.count(day, key);
+  const key = byPr(a) ? `${a.id}@${p}` : keyOf(a, sl), v = S.count(day, key);
+  if (a.free) return { key, v, n: 0, ok: v > 0, free: 1 };                                    // بدون عدد محدد: تعد جم ما تبي
+  if (byPr(a)) return { key, v, n: a.n || 1, ok: v >= (a.n || 1) };
   if (a.w === 'm' && a.per !== 'day') { h = h || T.hijri(day); const t = inMonth(a.id, h); if (a.tally) return { key, v: t, d: v, n: 0, ok: v > 0, tally: 1 }; return { key, v: t, d: v, n: a.n || 1, ok: t >= (a.n || 1), month: 1 }; }
   return { key, v, n: a.n || 1, ok: v >= (a.n || 1) };
 }
 
 // ---------- القوائم
-export const listKey = a => a.w === 'g' ? 'g' : a.w === 'm' ? 'm' + a.m : a.w === 'p' ? 'p' : `d${a.m}-${a.d[0]}${a.pt || 'd'}`;
-function ordered(a, k) { const o = S.get('s/ord/' + k); if (!o) return a; const i = id => { const q = o.indexOf(id); return q < 0 ? 1e4 : q; }; return a.map((x, j) => [x, i(x.id) + j / 1e3]).sort((x, y) => x[1] - y[1]).map(x => x[0]); }
+// ترتيب صاحب البرنامج يطلع عند الكل. علامات الكتب بس حق كل شخص بروحه
+export const ordKey = k => (k.startsWith('bm/') ? '' : 's/') + 'ord/' + k;
+export function ordered(a, k, id = x => x.id, fresh = 1e4) { const o = S.get(ordKey(k)); if (!o) return a; const i = new Map(o.map((x, j) => [x, j])); return a.map((x, j) => [x, (i.get(id(x)) ?? fresh) + j / 1e3]).sort((x, y) => x[1] - y[1]).map(x => x[0]); }
+export const marks = id => ordered(S.list(`bm/${id}/`).sort((a, b) => a[0] - b[0]), 'bm/' + id, x => x[0]);
+export const everyDay = () => ordered(allActs().filter(a => a.w === 'g'), 'g');
 export const general = (day, sl) => ordered(allActs().filter(a => a.w === 'g' && (!a.wd || a.wd.includes(T.wday(day))) && (!sl || !a.sl || a.sl.includes(sl))), 'g');
 // بدون يوم: كل القائمة للترتيب. مع يوم ووقت: بس الي ينسوى الحين (أعمال الليل بالليل، والجمعة يوم الجمعة)
 export const month = (m, day, sl) => ordered(allActs().filter(a => a.w === 'm' && a.m === m && (!day || (!a.wd || a.wd.includes(T.wday(day))) && (!sl || !a.sl || a.sl.includes(sl)))), 'm' + m);
-const dayHit = (a, h) => a.m === h.m && (a.wk === undefined || T.wday(T.hkey(h.y, h.m, h.d)) === a.wk) && (a.d.includes(h.d) || a.d.includes(-1) && h.d === h.len);
+const dayHit = (a, h) => a.m === h.m && (a.wk === undefined || T.wday(T.hkey(h.y, h.m, h.d)) === a.wk) && a.d.some(d => (d < 0 ? h.len + 1 + d : d) === h.d);
 export const special = (h, pt) => ordered(allActs().filter(a => a.w === 'd' && dayHit(a, h) && (a.pt || 'd') === pt), `d${h.m}-${h.d}${pt}`);
-export const taq = p => ordered(allActs().filter(a => a.w === 'p' && (!a.p || a.p.includes(p))), 'p-' + p);
-export const orderKey = { g: () => 'g', m: h => 'm' + h.m, d: (h, pt) => `d${h.m}-${h.d}${pt}`, p: p => 'p-' + p };
-export const pinned = id => !!S.get('pin/' + id);
+// تعقيب ينقال بشهر معين بس (mo). المغرب والعشا يتبعون اليوم الهجري الجاي. بدون يوم: كل القائمة
+const prMonth = (day, p) => T.hijri(p === 'maghrib' || p === 'isha' ? T.add(day, 1) : day).m;
+export const taq = (p, day) => { const m = day && prMonth(day, p); return ordered(allActs().filter(a => a.w === 'p' && (!a.p || a.p.includes(p)) && (!day || !a.mo || a.mo.includes(m))), 'p-' + p); };
+export const before = () => ordered(allActs().filter(a => a.w === 'b'), 'b');
+export const moText = a => a.mo ? `بشهر ${a.mo.map(m => MONTHS[m]).join(' و')} بس` : '';
+// تثبيت صاحب البرنامج يطلع عند الكل، والثاني يقدر يغيره عنده
+export const pinned = id => !!(S.get('pin/' + id) ?? S.get('s/pin/' + id));
+export const pin = (id, on) => { if (S.get('l/role', 'owner') === 'owner') { S.del('pin/' + id); S.set('s/pin/' + id, on ? 1 : null); } else S.set('pin/' + id, on ? 1 : 0); };
 // المثبت أول، بعده الي ما خلص، والي خلص ينزل آخر شي
 export const sort = (a, done) => a.map((x, i) => [x, (done(x) ? 2 : 0) + (pinned(x.id) ? 0 : 1) + i / 1e3]).sort((x, y) => x[1] - y[1]).map(x => x[0]);
 
-export const taqDone = (day, p) => { const l = taq(p); return l.length > 0 && l.every(a => state(a, day, { p }).ok); };
+export const taqDone = (day, p) => { const l = taq(p, day); return l.length > 0 && l.every(a => state(a, day, { p }).ok); };
 export const events = h => (EVENTS[h.m] || []).filter(e => e[0] === h.d || e[0] === 30 && h.len === 29 && h.d === 29);
 export const headline = h => { const e = events(h); return (e.find(x => x[3]) || [])[2] || (h.d >= 13 && h.d <= 15 && [7, 8, 9].includes(h.m) ? 'من الأيام البيض' : ''); };
 export const monthName = h => (['رجب', 'شعبان', 'رمضان'].includes(MONTHS[h.m]) ? 'شهر ' : '') + MONTHS[h.m];

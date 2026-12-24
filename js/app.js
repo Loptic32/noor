@@ -13,7 +13,7 @@ function splash(n) {
 }
 
 // ---------- الصفحات
-const R = [[/^\/?$/, () => P.home()], [/^\/taq\/(\w+)$/, (o, a) => P.taq(a, o)], [/^\/act\/([\w-]+)$/, (o, a) => P.actPage(a, o)], [/^\/hist\/([\w-]+)$/, (o, a) => P.hist(a, o)], [/^\/cal$/, P.calendar], [/^\/day\/([\d-]+)$/, (o, a) => P.dayPage(a, o)], [/^\/start$/, P.startPage], [/^\/acts$/, P.actsPage], [/^\/add$/, P.addPage], [/^\/log$/, P.logPage]];
+const R = [[/^\/?$/, () => P.home()], [/^\/taq\/(\w+)$/, (o, a) => P.taq(a, o)], [/^\/before\/(\w+)$/, (o, a) => P.before(a, o)], [/^\/act\/([\w-]+)$/, (o, a) => P.actPage(a, o)], [/^\/hist\/([\w-]+)$/, (o, a) => P.hist(a, o)], [/^\/cal$/, P.calendar], [/^\/day\/([\d-]+)$/, (o, a) => P.dayPage(a, o)], [/^\/start$/, P.startPage], [/^\/acts$/, P.actsPage], [/^\/add$/, P.addPage], [/^\/log$/, P.logPage]];
 export const route = (re, f) => R.push([re, f]);
 const parse = () => { const h = location.hash.slice(1) || '/', [p, s] = h.split('?'); return { h, p, o: Object.fromEntries(new URLSearchParams(s || '')) }; };
 
@@ -27,8 +27,9 @@ function morph(a, b) {
 }
 let live = null, lastP = '', depth = 0, ready = false; const scrolls = {};
 const idx = () => history.state?.i ?? 0;
+let hold = () => false;                                           // قاعد يسحب بصفحة الترتيب؟ ننتظر يخلص
 function render(keep) {
-  if (!ready) return;
+  if (!ready || hold()) return;
   const { p, o } = parse(); let r; for (const [re, f] of R) { const m = p.match(re); if (m) { r = f(o, m[1]); break; } } if (!r) return P.go('/', 1);
   if (r.mount) { if (live?.key !== r.key) { live?.leave?.(); V.innerHTML = ''; NV.innerHTML = ''; V.className = 'rdr'; live = r; r.mount(V); } else r.again?.(); lastP = p; return; }
   if (live) { live.leave?.(); live = null; V.innerHTML = ''; }
@@ -53,7 +54,7 @@ const beat = () => { const k = theme(); if (k !== tick) { tick = k; later(); } }
 
 (async () => {
   await S.open(); A.starts(); history.replaceState({ i: 0 }, ''); if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; const n = A.today(); if ((location.hash.slice(1) || '/') === '/') splash(n); tick = theme();
-  const more = await Promise.allSettled([import('./library.js'), import('./settings.js')]); await Promise.allSettled(more.map(m => m.status === 'fulfilled' ? m.value.init?.({ route, render: later, retheme }) : console.warn(m.reason)));   // ننتظر صفحات الكتب تجهز، عشان يفتح على نفس المكان الي تسكر فيه
+  const more = await Promise.allSettled([import('./library.js'), import('./settings.js'), import('./sort.js').then(m => { hold = m.dragging; return m; })]); await Promise.allSettled(more.map(m => m.status === 'fulfilled' ? m.value.init?.({ route, render: later, retheme }) : console.warn(m.reason)));   // ننتظر صفحات الكتب تجهز، عشان يفتح على نفس المكان الي تسكر فيه
   ready = true; render(); try { navigator.storage?.persist?.(); } catch {}
   if ('serviceWorker' in navigator && isSecureContext && !/[?&]now=/.test(location.search)) { const r = await navigator.serviceWorker.register('sw.js'); navigator.serviceWorker.addEventListener('message', e => { if (e.data?.go) location.href = e.data.go; }); let had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) toast('في نسخة أحدث', 'حدّث', () => location.reload()); had = true; }); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') r.update().catch(() => {}); }); }
 })();
