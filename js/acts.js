@@ -90,6 +90,8 @@ export const monthName = h => (['رجب', 'شعبان', 'رمضان'].includes(M
 // ---------- الكتب: كل حساب كتبه بروحه (mb/…). s/book مكانها القديم عند صاحب البرنامج، و sync.js ينقلها لحسابه
 export const book = id => S.get('mb/' + id) || (boss() ? S.get('s/book/' + id) : undefined);
 export const books = () => { const L = S.list('mb/').map(([id, b]) => ['mb/' + id, id, b]), h = new Set(L.map(x => x[1])); return boss() ? [...L, ...S.list('s/book/').filter(x => !h.has(x[0])).map(([id, b]) => ['s/book/' + id, id, b])] : L; };
+// الثمانية حق الكل: s/lib/<كتاب> يعني ملفه موجود بالمشترك. وهذي بطاقته بقائمة الشخص قبل ما ينزل الملف
+export const forAll = id => id in BOOKS && !!S.get('s/lib/' + id), card = id => { const { t, n, size, h } = BOOKS[id]; return { t, n, size, h, cv: `img/bk/${id}.webp`, at: Object.keys(BOOKS).indexOf(id) + 1, seed: 1 }; };
 // كتاب للتصفح: ما ينحسب من القراءة. كتب الأعمال جذي من البداية، وصاحبها يغيرها من صفحة الكتب (br)
 export const browse = id => { const b = book(id)?.br; return b == null ? id in BOOKS : !!b; };
 // الكتاب الي قاعد يقراه: آخر واحد فتحه، غير كتب التصفح

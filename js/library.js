@@ -5,7 +5,7 @@ let known; export const loaded = new Promise(r => { known = r; });              
 export const refresh = async () => { have = new Set((await S.files()).map(String).filter(k => k.startsWith('pdf/')).map(k => k.slice(4))); known(); };
 export const hasFile = id => have.has(id), nudge = () => { if (location.hash.startsWith('#/lib')) render(); }, got = id => { have.add(id); nudge(); };
 // ينزل الكتاب من السحابة إذا موجود فيها
-export const bring = (id, prog) => cloud?.ready?.() && A.book(id) && cloud.has(A.book(id)) ? cloud.download(id, prog) : null;
+export const bring = (id, prog) => cloud?.ready?.() && A.book(id) && cloud.has(id, A.book(id)) ? cloud.download(id, prog) : null;
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 const sha = async b => hex(await crypto.subtle.digest('SHA-256', await b.arrayBuffer()));
 export async function identify(f) { const h = (await sha(f.slice(0, 65536))).slice(0, 16); for (const [k, b] of Object.entries(BOOKS)) if (b.h === h && b.size === f.size) return { id: k, t: b.t, h }; const u = await sha(new Blob([f.slice(0, 65536), f.slice(-65536), String(f.size)]));               // أول الملف وآخره وحجمه، عشان ما يختلط كتابين
@@ -14,7 +14,7 @@ export async function identify(f) { const h = (await sha(f.slice(0, 65536))).sli
 export async function addBook(f, quiet, sc) {
   const { id, t, h } = await identify(f), old = A.book(id); let doc; try { doc = await openPdf(f); } catch (e) { console.warn(e); throw new Error(e?.name === 'PasswordException' ? 'الملف عليه باسوورد' : 'الملف مو PDF صحيح'); }
   let cv = old?.cv; if (!cv) { const p = await doc.getPage(1), v = p.getViewport({ scale: 1 }), { c } = await draw(p, 640 / v.width), o = document.createElement('canvas'); o.width = 212; o.height = 304; const r = Math.max(212 / c.width, 304 / c.height), x = o.getContext('2d'); x.imageSmoothingQuality = 'high'; x.fillStyle = '#fff'; x.fillRect(0, 0, 212, 304); x.drawImage(c, (212 - c.width * r) / 2, (304 - c.height * r) / 2, c.width * r, c.height * r); cv = o.toDataURL('image/jpeg', .8); }
-  const n = doc.numPages; await doc.loadingTask?.destroy?.(); await S.saveFile('pdf/' + id, f); have.add(id); if (!old) S.set('mb/' + id, { t, n, cv, size: f.size, h, at: Date.now(), ...(sc ? { sec: sc } : {}) }); if (!quiet) cloud?.upload?.(); return id;
+  const n = doc.numPages; await doc.loadingTask?.destroy?.(); await S.saveFile('pdf/' + id, f); have.add(id); if (!old) S.set('mb/' + id, { t, n, cv, size: f.size, h, at: Date.now(), ...(sc ? { sec: sc } : {}) }); else if (old.seed) S.set('mb/' + id, { ...A.book(id), seed: undefined }); if (!quiet) cloud?.upload?.(); return id;
 }
 H.pickBook = async e => {
   const fs = [...e.files]; e.value = ''; for (const [i, f] of fs.entries()) { busy = fs.length > 1 ? `كتاب ${ar(i + 1)} من ${ar(fs.length)}` : 'لحظة'; render(); try { const id = await addBook(f, 0, sec !== NONE && sec); toast(`انضاف ${A.book(id).t}`); } catch (x) { console.warn(x); toast(x?.name === 'QuotaExceededError' ? 'المساحة بالجهاز ما تكفي' : x.message || 'ما انفتح الملف'); } } busy = ''; render();
@@ -40,13 +40,13 @@ H.bkRen = async () => { const k = [...sel][0], b = S.get(k), v = await askText('
 const allBr = () => sel.size > 0 && [...sel].every(k => A.browse(k.split('/').pop()));
 H.bkBr = () => { const ks = [...sel], on = allBr() ? 0 : 1, old = ks.map(k => [k, S.get(k)]); for (const [k, b] of old) if (b) S.set(k, { ...b, br: on }); ed = false; sel.clear(); render(); toast(on ? (ks.length > 1 ? 'صاروا للتصفح، ما ينحسبون بالقراءة' : 'صار للتصفح، ما ينحسب بالقراءة') : ks.length > 1 ? 'صاروا للقراءة، وينحسبون' : 'صار للقراءة، وينحسب', 'تراجع', () => { for (const [k, b] of old) S.set(k, { ...S.get(k), br: b.br }); }); };
 H.bkDel = async () => {
-  const ks = [...sel], n = ks.length, w = n > 1; if (!await confirmBox(w ? `تحذف ${ar(n)} كتب؟` : 'تحذف الكتاب؟', `${w ? ks.map(k => S.get(k).t).slice(0, 4).join('، ') + (n > 4 ? ' وغيرهم' : '') + ' ينشالون' : `«${S.get(ks[0]).t}» ينشال`} من كل الأجهزة. مكانك والتظليل والعلامات تبقى محفوظة إذا رفعته مرة ثانية.`, 'احذف', 1)) return;
+  const ks = [...sel], n = ks.length, w = n > 1; const all = ks.filter(k => A.forAll(k.split('/').pop())).length; if (!await confirmBox(w ? `تحذف ${ar(n)} كتب؟` : 'تحذف الكتاب؟', `${w ? ks.map(k => S.get(k).t).slice(0, 4).join('، ') + (n > 4 ? ' وغيرهم' : '') + ' ينشالون' : `«${S.get(ks[0]).t}» ينشال`} من أجهزتك${all ? ' بس' : ''}. ${all === n ? `ويظل${w ? 'ون' : ''} عند باجي الحسابات. وإذا تبي${w ? 'هم' : 'ه'} مرة ثانية، اضغط «افتح الصفحة» تحت أي رواية من${w ? 'هم' : 'ه'}.` : 'مكانك والتظليل والعلامات تبقى محفوظة إذا رفعته مرة ثانية.'}`, 'احذف', 1)) return;
   for (const k of ks) { const id = k.split('/').pop(), b = S.get(k) || {}; S.del(k); await S.dropFile('pdf/' + id); have.delete(id); if (S.get('last') === id) S.del('last'); cloud?.remove?.(id, k.startsWith('s/') ? { ...b, sh: 1 } : b); } ed = false; sel.clear(); render();
 };
 addEventListener('hashchange', () => { if (!location.hash.startsWith('#/lib')) { ed = false; sel.clear(); find = ''; } });
 document.addEventListener('input', e => { if (e.target.id === 'lbq') { find = e.target.value; render(); } });
-H.bkOpen = e => { const id = e.dataset.id, b = A.book(id), w = cloud?.where?.(id, b); if (have.has(id) || cloud?.ready?.() && cloud.has(b)) return go('/book/' + id); toast(w === 'full' ? 'ما وصل لأن المساحة المجانية خلصت. ارفعه هني بنفسك ويكمل من نفس مكانك' : w === 'there' ? 'الكتاب ما خلص رفعه من الجهاز الثاني. افتح نور هناك والنت شغال' : 'الكتاب مو بهالجهاز. ارفعه هني ويكمل من نفس مكانك'); };
-const WH = { up: 'قاعد ينرفع', full: 'ما كفت المساحة', disk: 'ما كفت المساحة', wifi: 'ينزل بالواي فاي', soon: 'ينتظر دوره', there: 'مو بهالجهاز' }, at = (id, b) => { const w = cloud?.where?.(id, b); return typeof w === 'number' ? `قاعد ينزل ${ar(w)}٪` : WH[w] || (have.has(id) ? '' : 'مو بهالجهاز'); };
+H.bkOpen = e => { const id = e.dataset.id, b = A.book(id), w = cloud?.where?.(id, b); if (have.has(id) || cloud?.ready?.() && cloud.has(id, b)) return go('/book/' + id); if (w === 'add') return toast(`باقي ملف «${b.t}». أضفه هني ويوصل للكل`, 'أضفه', () => $('.ad input')?.click()); toast(w === 'full' ? 'ما وصل لأن المساحة المجانية خلصت. ارفعه هني بنفسك ويكمل من نفس مكانك' : w === 'there' ? 'الكتاب ما خلص رفعه من الجهاز الثاني. افتح نور هناك والنت شغال' : 'الكتاب مو بهالجهاز. ارفعه هني ويكمل من نفس مكانك'); };
+const WH = { up: 'قاعد ينرفع', full: 'ما كفت المساحة', disk: 'ما كفت المساحة', wifi: 'ينزل بالواي فاي', soon: 'ينتظر دوره', there: 'مو بهالجهاز', add: 'أضف ملفه' }, at = (id, b) => { const w = cloud?.where?.(id, b); return typeof w === 'number' ? `قاعد ينزل ${ar(w)}٪` : WH[w] || (have.has(id) ? '' : 'مو بهالجهاز'); };
 
 export function lib() {
   const day = A.today().day, all = sorted(), n = A.pagesOn(day);

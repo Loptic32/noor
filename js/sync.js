@@ -1,5 +1,5 @@
 // المزامنة مع Supabase: الجهاز يحفظ أول، وبعدين يوصل التغييرات ويجيب الجديد
-import * as S from './store.js'; import { CFG } from './config.js'; import { setCloud, hasFile, loaded, refresh, got, nudge } from './library.js'; import * as A from './acts.js';
+import * as S from './store.js'; import { CFG } from './config.js'; import { setCloud, hasFile, loaded, refresh, got, nudge } from './library.js'; import * as A from './acts.js'; import { BOOKS } from '../data/books.js';
 export const cloud = () => !!CFG.url; let state = 'off', last = 0, busy = null, subs = new Set(), again = false; export const status = () => ({ state, last, user: S.get('l/auth')?.email, role: S.get('l/role'), members: S.get('l/members', []) }); export const onStatus = f => subs.add(f); const say = s => { state = s; for (const f of subs) f(s); };
 const J = { 'content-type': 'application/json', apikey: CFG.key };
 class Err extends Error { constructor(m, st) { super(m); this.status = st; } }
@@ -41,7 +41,7 @@ async function run() {
       if (r.role === 'member' && !S.get('l/shr')) { fresh(); more = true; continue; }
       S.clean(rows); S.apply(r.rows, r.role === 'member'); S.set('l/cur', r.cur); if (r.members) S.set('l/members', r.members); more = r.more || S.dirty().some(x => own || !S.isOwners(x.k)) && rows.length === 400; if (rows.length && !r.more && S.dirty().length && rows.length < 400) more = false;
     }
-    if (S.get('l/role') === 'owner') { ownPins(); privy(); } else books0();
+    if (S.get('l/role') === 'owner') { ownPins(); privy(); } else books0(); seed();
     last = Date.now(); say('ok'); plans?.(); uploadAll(); pull();
   } catch (e) { console.warn('sync', e); say(e.status === 401 ? 'out' : navigator.onLine ? 'err' : 'wait'); }
 }
@@ -53,27 +53,34 @@ export const rpc = async (f, body) => (await call('/rest/v1/rpc/' + f, { body })
 // ---------- ملفات الكتب
 // مكانين: R2 (عنوانه CFG.books، والكتاب الي وصله عليه r2) وهو الأساس إذا مفعّل، ومخزن Supabase (عليه up).
 // أول ما يتفعل R2 تنتقل له الكتب بروحها: الجهاز الي عنده الملف يرفعه هناك، وبعدها ينشال من Supabase
-const R2 = CFG.books || '', kept = b => R2 ? b.r2 : b.up, inCloud = b => !!(R2 && b.r2 || b.up), name = id => id + '.pdf', path = f => `${S.get('l/auth').id}/${f}`;
+const R2 = CFG.books || '', there = x => !!(x && (R2 && x.r2 || x.up)), name = id => id + '.pdf', path = (f, sh) => `${sh ? 'shared' : S.get('l/auth').id}/${f}`;
+// كتب الأعمال الثمانية (BOOKS) حق الكل: ملف واحد بمجلد المشترك، وs/lib/<كتاب> يقول وين هو (up أو r2).
+// ينرفع من جهاز صاحب البرنامج، ويطلع لكل حساب موافق عليه، وما ينحسب من مساحته. وباجي الكتب كل واحد كتبه حقه بس
+const boss = () => S.get('l/role') === 'owner', lib = id => id in BOOKS ? S.get('s/lib/' + id) : undefined, kept = (id, b) => { const l = lib(id); return boss() && id in BOOKS ? R2 ? l?.r2 : !!l : l || b.r2 || !R2 && b.up; }, inCloud = (id, b) => lib(id) ? there(lib(id)) : there(b);
+// أول مرة بس (gv): الي يحذف كتاب منهم من قائمته ما يرجع له. وعند صاحب البرنامج يطلعون الثمانية كلهم، فيعرف أي واحد ناقص ملفه
+function seed() { for (const id in BOOKS) { if (!(boss() || lib(id)) || S.get('gv/' + id)) continue; if (!S.get('mb/' + id)) S.set('mb/' + id, A.card(id)); S.set('gv/' + id, 1); } }
 // كل ملف بمجلد صاحبه. الي للحين ما انتقل من المشترك يجي من هناك
-const old = id => `shared/${id}.pdf`, was = id => S.get('l/role') === 'owner' && (S.get('mb/' + id)?.sh || !S.get('mb/' + id));
+const old = id => path(name(id), 1), was = id => boss() && (S.get('mb/' + id)?.sh || !S.get('mb/' + id));
 const ready = () => cloud() && !!S.get('l/auth') && S.get('l/role') !== 'pending';
 const inside = async f => new Set((await (await call('/storage/v1/object/list/books', { body: { prefix: f, limit: 1000, offset: 0, sortBy: { column: 'name', order: 'asc' } } })).json()).map(x => x.name));
 const get = p => call('/storage/v1/object/authenticated/books/' + p, { method: 'GET' }), drop = p => call('/storage/v1/object/books/' + p, { method: 'DELETE' }).catch(() => {});
-const SB = { put: (f, raw) => call('/storage/v1/object/books/' + path(f), { raw, headers: { 'content-type': 'application/pdf', 'x-upsert': 'true' } }), get: f => get(path(f)), drop: f => drop(path(f)), names: () => inside(S.get('l/auth').id) };
+const SB = { put: (f, raw, sh) => call('/storage/v1/object/books/' + path(f, sh), { raw, headers: { 'content-type': 'application/pdf', 'x-upsert': 'true' } }), get: (f, sh) => get(path(f, sh)), drop: (f, sh) => drop(path(f, sh)), names: sh => inside(sh ? 'shared' : S.get('l/auth').id) };
 const r2 = async (method, p, raw) => { const r = await fetch(R2 + p, { method, headers: { authorization: 'Bearer ' + await token(), ...(raw && { 'content-type': 'application/pdf' }) }, body: raw }); if (!r.ok) throw new Err((await r.json().catch(() => ({}))).error || String(r.status), r.status); return r; };
-const CF = { put: (f, raw) => r2('PUT', '/f/' + f, raw), get: f => r2('GET', '/f/' + f), drop: f => r2('DELETE', '/f/' + f).catch(() => {}), names: async () => new Set(Object.keys((await (await r2('GET', '/list')).json()).files)) }, box = R2 ? CF : SB, from = b => R2 && b.r2 ? CF : SB;
+const at = sh => sh ? '/s/' : '/f/', CF = { put: (f, raw, sh) => r2('PUT', at(sh) + f, raw), get: (f, sh) => r2('GET', at(sh) + f), drop: (f, sh) => r2('DELETE', at(sh) + f).catch(() => {}), names: async sh => new Set(Object.keys((await (await r2('GET', '/list')).json())[sh ? 'shared' : 'files'])) }, box = R2 ? CF : SB, from = b => R2 && b.r2 ? CF : SB;
 // السحابة تقبل ٥٠ ميجا بالملف، فالكتاب الأكبر يروح قطع (b.pn عددها) ويتجمع بالجهاز الثاني
 const MAX = 50 * 1024 * 1024, PART = 16 * 1024 * 1024, piece = (id, n, i) => `${id}.${n}-${i}.pdf`, parts = (id, b) => b.pn ? Array.from({ length: b.pn }, (_, i) => piece(id, b.pn, i)) : [name(id)];
 // Supabase جيجا لكل الحسابات، وإذا زادت توقف السحابة كلها حتى العدادات. فنوقف رفع الكتب قبلها.
 // وR2 عشر جيجا: ٢ لصاحب البرنامج ونص جيجا لكل شخص (نفس الي بـ cloudflare/worker.js، وهو الي يوقف الرفع قبل ما تنحسب فلوس)
-const ROOM = 900e6, SHARE = 300e6, room = () => { const m = S.get('l/role') === 'member'; return R2 ? m ? 5e8 : 2e9 : m ? SHARE : Math.max(SHARE, ROOM - SHARE * S.get('l/members', []).filter(m => m.role === 'member').length); };
-const fits = b => S.list('mb/').reduce((n, [, x]) => n + (kept(x) ? x.size || 0 : 0), b.size || 0) <= room();
+// الثمانية المشتركة محسوبة على صاحب البرنامج بس، ولهم الأولوية بالرفع
+const ROOM = 900e6, SHARE = 250e6, room = () => { const m = S.get('l/role') === 'member'; return R2 ? m ? 5e8 : 2e9 : m ? SHARE : Math.max(SHARE, ROOM - SHARE * S.get('l/members', []).filter(m => m.role === 'member').length); };
+const used = () => S.list('mb/').reduce((n, [i, x]) => n + (!lib(i) && kept(i, x) ? x.size || 0 : 0), boss() ? Object.keys(BOOKS).reduce((n, i) => n + (lib(i) ? BOOKS[i].size : 0), 0) : 0), fits = (id, b) => boss() && id in BOOKS || !!lib(id) || used() + (b.size || 0) <= room();
 // الرفع واحد واحد، والي ينقطع يكمل بروحه مع المزامنة الجاية (وننتظر أكثر كل ما فشل)
 const tryAt = new Map(), later = k => { const n = (tryAt.get(k)?.n || 0) + 1; tryAt.set(k, { n, at: Date.now() + Math.min(60, 2 ** n) * 60000 }); }, held = k => (tryAt.get(k)?.at || 0) > Date.now(); let upq = null; const retry = () => { for (const [k, x] of tryAt) if (!x.full) tryAt.delete(k); };
-const next = () => ready() && S.list('mb/').find(([id, b]) => !kept(b) && hasFile(id) && fits(b) && !held(id));
+const next = () => ready() && S.list('mb/').sort((a, b) => (b[0] in BOOKS) - (a[0] in BOOKS)).find(([id, b]) => !kept(id, b) && hasFile(id) && fits(id, b) && !held(id));
 async function upload(id) {
   const k = 'mb/' + id, f = await S.file('pdf/' + id); if (!f) { tryAt.set(id, { at: Infinity }); return; } const pn = f.size > MAX ? Math.ceil(f.size / PART) : undefined;
   try {
+    if (boss() && id in BOOKS) { if (!(await box.names(1)).has(name(id))) await box.put(name(id), f, 1); S.set('s/lib/' + id, R2 ? { r2: 1 } : { up: 1 }); tryAt.delete(id); if (R2) SB.drop(name(id), 1); return; }
     const there = pn || R2 ? await box.names() : new Set(); if (!pn) { if (!there.has(name(id))) await box.put(name(id), f); } else { for (let i = 0; i < pn; i++) if (!there.has(piece(id, pn, i))) await box.put(piece(id, pn, i), f.slice(i * PART, (i + 1) * PART, 'application/pdf')); }
     const b = S.get(k); if (b) S.set(k, { ...b, ...(R2 ? { r2: 1, up: undefined, sh: undefined } : { up: 1 }), pn, big: undefined }); tryAt.delete(id); if (R2 && b?.up) wipe(id, b);
   } catch (e) { console.warn('upload', id, e); if (e.status === 507) { tryAt.set(id, { at: Date.now() + 216e5, full: 1 }); nudge(); } else later(id); }
@@ -81,9 +88,9 @@ async function upload(id) {
 const wipe = (id, b) => { for (const f of parts(id, b)) SB.drop(f); if (b.sh) drop(old(id)); };
 // ينقل الملف من المشترك لمجلد صاحبه بدون ما يرفعه مرة ثانية
 async function bring() {
-  if (R2 || S.get('l/role') !== 'owner') return;
+  if (R2 || !boss()) return; await give();
   for (const [id, b] of S.list('mb/')) {
-    if (!b.sh || held('>' + id)) continue; const done = up => { const x = S.get('mb/' + id); if (x) S.set('mb/' + id, { ...x, sh: undefined, up }); };
+    if (!b.sh || id in BOOKS || held('>' + id)) continue; const done = up => { const x = S.get('mb/' + id); if (x) S.set('mb/' + id, { ...x, sh: undefined, up }); };
     try { await call('/storage/v1/object/move', { body: { bucketId: 'books', sourceKey: old(id), destinationKey: path(name(id)) } }); done(1); }
     catch (e) {
       if (!e.status) return console.warn('move', e);                      // ما في نت: يكمل المزامنة الجاية
@@ -92,8 +99,16 @@ async function bring() {
     }
   }
 }
+// وبالعكس حق الثمانية: الي منهم بمجلد صاحب البرنامج ينتقل للمشترك بدون ما ينرفع مرة ثانية
+async function give() {
+  const L = S.list('mb/').filter(([id, b]) => id in BOOKS && !lib(id) && (b.up || b.sh) && !held('>' + id)); if (!L.length) return;
+  try {
+    const all = await SB.names(1), my = await SB.names();
+    for (const [id, b] of L) try { const f = name(id); if (!all.has(f) && my.has(f)) { await call('/storage/v1/object/move', { body: { bucketId: 'books', sourceKey: path(f), destinationKey: path(f, 1) } }); all.add(f); } if (all.has(f)) S.set('s/lib/' + id, { up: 1 }); if (b.sh || !all.has(f)) S.set('mb/' + id, { ...S.get('mb/' + id), sh: undefined, up: all.has(f) ? 1 : undefined }); } catch (e) { console.warn('give', id, e); later('>' + id); }
+  } catch (e) { console.warn('give', e); }
+}
 export function uploadAll() { return upq ??= (async () => { await loaded; await bring(); for (let x; navigator.onLine && (x = next());) await upload(x[0]); await sweep().catch(() => {}); })().finally(() => { upq = null; if (navigator.onLine && next()) uploadAll(); }); }   // كتاب وصل وإحنا ننظف: ما ينتظر المزامنة الجاية
-const fetchBook = async (id, b) => { if (from(b) === CF) return CF.get(name(id)); const L = was(id) ? [old(id), path(name(id))] : [path(name(id))]; try { return await get(L[0]); } catch (e) { if (!e.status || !L[1]) throw e; return get(L[1]); } };
+const fetchBook = async (id, b) => { const l = lib(id); if (l) return from(l).get(name(id), 1); if (from(b) === CF) return CF.get(name(id)); const L = was(id) ? [old(id), path(name(id))] : [path(name(id))]; try { return await get(L[0]); } catch (e) { if (!e.status || !L[1]) throw e; return get(L[1]); } };
 // إذا وقف النت دقيقة بدون ما ينقطع، نسكره ونعيد بعدين
 async function body(r, prog) {
   const rd = r.body.getReader(), parts = []; let n = 0, t, cut; const watch = () => { clearTimeout(t); t = setTimeout(() => { cut = 1; rd.cancel(); }, 60000); };
@@ -118,19 +133,23 @@ function download(id, prog) {
 }
 // أي كتاب ينحط بجهاز ينزل بروحه بباجي أجهزة نفس الحساب. وبشبكة التليفون ما ينزل إلا لمن تضغطه، عشان الباقة
 const paid = () => { const c = navigator.connection; return !!c && (c.saveData || c.type === 'cellular'); };
-const seen = ([id, b]) => Math.max(S.rec('b/' + id)?.t || 0, b.at || 0), lack = () => ready() ? S.list('mb/').filter(([id, b]) => inCloud(b) && !hasFile(id) && !held('<' + id)).sort((a, b) => seen(b) - seen(a)) : []; let dlq = null;
+const seen = ([id, b]) => Math.max(S.rec('b/' + id)?.t || 0, b.at || 0), lack = () => ready() ? S.list('mb/').filter(([id, b]) => inCloud(id, b) && !hasFile(id) && !held('<' + id)).sort((a, b) => seen(b) - seen(a)) : []; let dlq = null;
 export function pull() {
   return dlq ??= (async () => { await loaded; if (S.solid()) for (let x; navigator.onLine && !paid() && ([x] = lack(), x);) try { await download(x[0]); } catch (e) { console.warn('download', x[0], e); if (e.status >= 400 && e.status < 500 && ![401, 402, 403, 429].includes(e.status)) await lost(x[0]).catch(() => {}); } })().finally(() => { dlq = null; if (R2 && next()) uploadAll(); });
 }
 // مكتوب إنه بالسحابة وملفه مو هناك: الجهاز الي عنده الملف يرفعه من يديد
-async function lost(id) { await sync(); const b = S.get('mb/' + id); if (!b || !inCloud(b) || b.sh) return; const there = await from(b).names(); if (![...there].some(n => n.startsWith(id + '.'))) S.set('mb/' + id, { ...b, up: undefined, r2: undefined, pn: undefined }); }
+async function lost(id) {
+  await sync(); const b = S.get('mb/' + id), l = lib(id); if (!b || !inCloud(id, b) || b.sh) return; if (l) { if (boss() && !(await from(l).names(1)).has(name(id))) { S.set('mb/' + id, { ...b, up: undefined, r2: undefined }); S.del('s/lib/' + id); } return; }
+  const there = await from(b).names(); if (![...there].some(n => n.startsWith(id + '.'))) S.set('mb/' + id, { ...b, up: undefined, r2: undefined, pn: undefined });
+}
 // وين وصل الكتاب، حق صفحة الكتب
-const where = (id, b) => !ready() ? '' : dl.has(id) ? dl.get(id).p : hasFile(id) ? inCloud(b) ? '' : fits(b) && !tryAt.get(id)?.full ? 'up' : 'full' : !inCloud(b) ? fits(b) ? 'there' : 'full' : tryAt.get('<' + id)?.full ? 'disk' : paid() ? 'wifi' : 'soon';
-const remove = (id, b) => { if (!ready()) return; if (R2 && b.r2) for (const f of parts(id, b)) CF.drop(f); if (!R2 || b.up) wipe(id, b); };
-// كتاب انحذف والنت مقطوع، أو انتقل لـ R2 وظلت نسخته بـ Supabase: ملفه يظل ماخذ من المساحة، فنشيله (مرة باليوم)
+const where = (id, b) => !ready() ? '' : dl.has(id) ? dl.get(id).p : hasFile(id) ? inCloud(id, b) ? '' : fits(id, b) && !tryAt.get(id)?.full ? 'up' : 'full' : !inCloud(id, b) ? b.seed ? 'add' : fits(id, b) ? 'there' : 'full' : tryAt.get('<' + id)?.full ? 'disk' : paid() ? 'wifi' : 'soon';
+// الثمانية: الحذف من قائمته بس، وملفهم المشترك يظل للباجي
+const remove = (id, b) => { if (!ready() || lib(id)) return; if (R2 && b.r2) for (const f of parts(id, b)) CF.drop(f); if (!R2 || b.up) wipe(id, b); };
+// كتاب انحذف والنت مقطوع، أو انتقل لـ R2 وظلت نسخته بـ Supabase، أو صار من المشترك: ملفه يظل ماخذ من المساحة، فنشيله (مرة باليوم)
 async function sweep() {
   if (Date.now() - S.get('l/swept', 0) < 864e5) return; const L = [[box, await box.names()]]; if (R2) L.push([SB, await SB.names()]); S.set('l/swept', Date.now());
-  for (const [b, there] of L) for (const n of there) { const r = S.rec('mb/' + n.split('.')[0]); if (r && (r.v == null ? Date.now() - r.t > 6e5 : b !== box && r.v.r2)) await b.drop(n); }
+  for (const [b, all] of L) for (const n of all) { const id = n.split('.')[0], r = S.rec('mb/' + id); if (there(lib(id)) || r && (r.v == null ? Date.now() - r.t > 6e5 : b !== box && r.v.r2)) await b.drop(n); }
 }
 
 export function init() {

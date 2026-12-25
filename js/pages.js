@@ -131,7 +131,7 @@ export function actPage(id, o) {
   const when = a.w === 'd' && fut && on === false ? '' : '';
   return { nav: -1, html: top(a.t, `<button data-do="pin" data-id="${id}" aria-pressed="${A.pinned(id)}" aria-label="ثبّت" class="${A.pinned(id) ? 'pon' : ''}">${pinIco(A.pinned(id))}</button>${owner() ? tb('pen', `data-go="/add?id=${id}"`, 'عدّل') : ''}`) + `<div class="ct two2"><div>${txt}${rv}${riw}</div><div>${when}${slots}${counter}<button class="ob" data-go="/hist/${id}${q({ p, m: `${h.y}-${h.m}` })}">${ico('cal', 20)}تقويم هذا ${a.x || a.parts ? 'الذكر' : 'العمل'}</button></div></div>` };
 }
-H.page = e => { const { b, p } = e.dataset; if (!A.book(b)) { toast(`ارفع كتاب ${BOOKS[b]?.t || ''} أول`, 'الكتب', () => go('/lib')); return; } go(`/book/${b}?p=${p}`); };
+H.page = e => { const { b, p } = e.dataset; if (!A.book(b) && A.forAll(b)) S.set('mb/' + b, A.card(b)); if (!A.book(b)) { toast(`ارفع كتاب ${BOOKS[b]?.t || ''} أول`, 'الكتب', () => go('/lib')); return; } go(`/book/${b}?p=${p}`); };
 
 // ---------- تقويم الذكر
 const keysOf = (a, p) => a.keys ? a.keys : A.byPr(a) ? (p ? [p] : A.PR.map(x => x[0]).filter(x => !a.p || a.p.includes(x))).map(x => [`${a.id}@${x}`, A.PN[x]]) : a.sl ? a.sl.map(x => [`${a.id}.${x}`, x === 'n' ? 'الليل' : 'الصبح']) : [[a.id, '']];
