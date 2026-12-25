@@ -1,5 +1,5 @@
 // المزامنة مع Supabase: الجهاز يحفظ أول، وبعدين يوصل التغييرات ويجيب الجديد
-import * as S from './store.js'; import { CFG } from './config.js'; import { setCloud, hasFile, loaded, refresh, got, nudge } from './library.js'; import * as A from './acts.js'; import { BOOKS } from '../data/books.js';
+import * as S from './store.js'; import { CFG } from './config.js'; import { setCloud, hasFile, loaded, refresh, got, nudge, join } from './library.js'; import * as A from './acts.js'; import { BOOKS } from '../data/books.js';
 export const cloud = () => !!CFG.url; let state = 'off', last = 0, busy = null, subs = new Set(), again = false; export const status = () => ({ state, last, user: S.get('l/auth')?.email, role: S.get('l/role'), members: S.get('l/members', []) }); export const onStatus = f => subs.add(f); const say = s => { state = s; for (const f of subs) f(s); };
 const J = { 'content-type': 'application/json', apikey: CFG.key };
 class Err extends Error { constructor(m, st) { super(m); this.status = st; } }
@@ -41,7 +41,7 @@ async function run() {
       if (r.role === 'member' && !S.get('l/shr')) { fresh(); more = true; continue; }
       S.clean(rows); S.apply(r.rows, r.role === 'member'); S.set('l/cur', r.cur); if (r.members) S.set('l/members', r.members); more = r.more || S.dirty().some(x => own || !S.isOwners(x.k)) && rows.length === 400; if (rows.length && !r.more && S.dirty().length && rows.length < 400) more = false;
     }
-    if (S.get('l/role') === 'owner') { ownPins(); privy(); } else books0(); seed();
+    if (S.get('l/role') === 'owner') { ownPins(); privy(); } else books0(); await join(); seed();
     last = Date.now(); say('ok'); plans?.(); uploadAll(); pull();
   } catch (e) { console.warn('sync', e); say(e.status === 401 ? 'out' : navigator.onLine ? 'err' : 'wait'); }
 }
@@ -104,11 +104,11 @@ async function give() {
   const L = S.list('mb/').filter(([id, b]) => id in BOOKS && !lib(id) && (b.up || b.sh) && !held('>' + id)); if (!L.length) return;
   try {
     const all = await SB.names(1), my = await SB.names();
-    for (const [id, b] of L) try { const f = name(id); if (!all.has(f) && my.has(f)) { await call('/storage/v1/object/move', { body: { bucketId: 'books', sourceKey: path(f), destinationKey: path(f, 1) } }); all.add(f); } if (all.has(f)) S.set('s/lib/' + id, { up: 1 }); if (b.sh || !all.has(f)) S.set('mb/' + id, { ...S.get('mb/' + id), sh: undefined, up: all.has(f) ? 1 : undefined }); } catch (e) { console.warn('give', id, e); later('>' + id); }
+    for (const [id, b] of L) try { const f = name(id), s = [f, b.src && name(b.src)].find(x => my.has(x)); if (!all.has(f) && s) { await call('/storage/v1/object/move', { body: { bucketId: 'books', sourceKey: path(s), destinationKey: path(f, 1) } }); all.add(f); } if (all.has(f)) S.set('s/lib/' + id, { up: 1 }); if (b.sh || b.src || !all.has(f)) S.set('mb/' + id, { ...S.get('mb/' + id), sh: undefined, src: undefined, up: all.has(f) ? 1 : undefined }); } catch (e) { console.warn('give', id, e); later('>' + id); }
   } catch (e) { console.warn('give', e); }
 }
 export function uploadAll() { return upq ??= (async () => { await loaded; await bring(); for (let x; navigator.onLine && (x = next());) await upload(x[0]); await sweep().catch(() => {}); })().finally(() => { upq = null; if (navigator.onLine && next()) uploadAll(); }); }   // كتاب وصل وإحنا ننظف: ما ينتظر المزامنة الجاية
-const fetchBook = async (id, b) => { const l = lib(id); if (l) return from(l).get(name(id), 1); if (from(b) === CF) return CF.get(name(id)); const L = was(id) ? [old(id), path(name(id))] : [path(name(id))]; try { return await get(L[0]); } catch (e) { if (!e.status || !L[1]) throw e; return get(L[1]); } };
+const fetchBook = async (id, b) => { const l = lib(id); if (l) return from(l).get(name(id), 1); const own = name(b.src || id); if (from(b) === CF) return CF.get(own); const L = b.src && !b.sh ? [path(own)] : was(id) ? [old(id), path(name(id))] : [path(name(id))]; try { return await get(L[0]); } catch (e) { if (!e.status || !L[1]) throw e; return get(L[1]); } };
 // إذا وقف النت دقيقة بدون ما ينقطع، نسكره ونعيد بعدين
 async function body(r, prog) {
   const rd = r.body.getReader(), parts = []; let n = 0, t, cut; const watch = () => { clearTimeout(t); t = setTimeout(() => { cut = 1; rd.cancel(); }, 60000); };
@@ -140,7 +140,7 @@ export function pull() {
 // مكتوب إنه بالسحابة وملفه مو هناك: الجهاز الي عنده الملف يرفعه من يديد
 async function lost(id) {
   await sync(); const b = S.get('mb/' + id), l = lib(id); if (!b || !inCloud(id, b) || b.sh) return; if (l) { if (boss() && !(await from(l).names(1)).has(name(id))) { S.set('mb/' + id, { ...b, up: undefined, r2: undefined }); S.del('s/lib/' + id); } return; }
-  const there = await from(b).names(); if (![...there].some(n => n.startsWith(id + '.'))) S.set('mb/' + id, { ...b, up: undefined, r2: undefined, pn: undefined });
+  const there = await from(b).names(); if (![...there].some(n => n.startsWith((b.src || id) + '.'))) S.set('mb/' + id, { ...b, up: undefined, r2: undefined, pn: undefined, src: undefined });
 }
 // وين وصل الكتاب، حق صفحة الكتب
 const where = (id, b) => !ready() ? '' : dl.has(id) ? dl.get(id).p : hasFile(id) ? inCloud(id, b) ? '' : fits(id, b) && !tryAt.get(id)?.full ? 'up' : 'full' : !inCloud(id, b) ? b.seed ? 'add' : fits(id, b) ? 'there' : 'full' : tryAt.get('<' + id)?.full ? 'disk' : paid() ? 'wifi' : 'soon';
@@ -149,7 +149,7 @@ const remove = (id, b) => { if (!ready() || lib(id)) return; if (R2 && b.r2) for
 // كتاب انحذف والنت مقطوع، أو انتقل لـ R2 وظلت نسخته بـ Supabase، أو صار من المشترك: ملفه يظل ماخذ من المساحة، فنشيله (مرة باليوم)
 async function sweep() {
   if (Date.now() - S.get('l/swept', 0) < 864e5) return; const L = [[box, await box.names()]]; if (R2) L.push([SB, await SB.names()]); S.set('l/swept', Date.now());
-  for (const [b, all] of L) for (const n of all) { const id = n.split('.')[0], r = S.rec('mb/' + id); if (there(lib(id)) || r && (r.v == null ? Date.now() - r.t > 6e5 : b !== box && r.v.r2)) await b.drop(n); }
+  for (const [b, all] of L) for (const n of all) { const id = n.split('.')[0], r = S.rec('mb/' + id); if (S.list('mb/').some(([i, x]) => x.src === id && !there(lib(i)))) continue; if (there(lib(id)) || r && (r.v == null ? Date.now() - r.t > 6e5 : b !== box && r.v.r2)) await b.drop(n); }
 }
 
 export function init() {

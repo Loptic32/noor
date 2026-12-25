@@ -76,11 +76,11 @@ export const weekly = (wd, pt) => ordered(allActs().filter(a => a.w === 'k' && a
 export const special = (h, pt) => { const L = dated(h, pt); return ordered([...L, ...weekly(hday(h), pt).filter(a => !L.some(x => x.t === a.t))], `d${h.m}-${h.d}${pt}`); };
 // هالعمل حق هاليوم؟ (d وk بس)
 export const onDay = (a, h) => a.w === 'k' ? !!a.wd?.includes(hday(h)) : special(h, a.pt || 'd').includes(a);
-// تعقيب ينقال بشهر معين بس (mo). المغرب والعشا يتبعون اليوم الهجري الجاي. بدون يوم: كل القائمة
-const prMonth = (day, p) => T.hijri(p === 'maghrib' || p === 'isha' ? T.add(day, 1) : day).m;
-export const taq = (p, day) => { const m = day && prMonth(day, p); return ordered(allActs().filter(a => a.w === 'p' && (!a.p || a.p.includes(p)) && (!day || !a.mo || a.mo.includes(m))), 'p-' + p); };
+// تعقيب ينقال بشهر معين بس (mo) أو بيوم من الأسبوع بس (wd). المغرب والعشا يتبعون اليوم الجاي، فليلة الجمعة = مغرب الخميس. بدون يوم: كل القائمة
+const prDay = (day, p) => p === 'maghrib' || p === 'isha' ? T.add(day, 1) : day;
+export const taq = (p, day) => { const d = day && prDay(day, p), m = d && T.hijri(d).m; return ordered(allActs().filter(a => a.w === 'p' && (!a.p || a.p.includes(p)) && (!d || (!a.mo || a.mo.includes(m)) && (!a.wd || a.wd.includes(T.wday(d))))), 'p-' + p); };
 export const before = () => ordered(allActs().filter(a => a.w === 'b'), 'b');
-export const moText = a => a.mo ? `بشهر ${a.mo.map(m => MONTHS[m]).join(' و')} بس` : a.w === 'd' && a.m === 0 ? 'كل شهر' : '';
+export const moText = a => a.w === 'p' && (a.mo || a.wd) ? [a.wd && `يوم ${a.wd.map(x => T.WD[x]).join(' و')}`, a.mo && `بشهر ${a.mo.map(m => MONTHS[m]).join(' و')}`].filter(Boolean).join(' ') + ' بس' : a.w === 'd' && a.m === 0 ? 'كل شهر' : '';
 // تثبيت صاحب البرنامج يطلع عند الكل لمن يوصّله، والثاني يقدر يغيره عنده
 export const pinned = id => !!(S.get('pin/' + id) ?? own('pin/' + id));
 export const pin = (id, on) => { if (boss()) { S.del('pin/' + id); setOwn('pin/' + id, on ? 1 : null); } else S.set('pin/' + id, on ? 1 : 0); };

@@ -60,7 +60,26 @@ export function lib() {
     <div class="lg">${L.map(({ k, id, b, br, pos }) => `<button class="${ed ? 'pk' : ''} ${sel.has(k) ? 'on' : ''}" ${ed ? `data-do="bkSel" data-k="${k}" aria-pressed="${sel.has(k)}"` : `data-do="bkOpen" data-id="${id}"`}>${b.cv ? `<img class="${have.has(id) ? '' : 'off'}" src="${b.cv}" alt="">` : `<div class="nc">${ico('book', 30)}</div>`}<b>${esc(b.t)}</b><small>${at(id, b) || (br ? 'للتصفح' : pos ? `ص ${ar(pos.p)} من ${ar(b.n)}` : `${ar(b.n)} صفحة`)}</small>${br ? '' : `<div class="br"><i style="width:${pos ? pos.p / b.n * 100 : 0}%"></i></div>`}</button>`).join('')}
     ${nq || ed ? '' : `<label class="ad" style="cursor:pointer"><i style="${busy ? 'font:600 13px Plex;text-align:center;padding:8px' : ''}">${busy || ico('plus', 28)}</i><b>${busy ? 'اصبر شوي' : sec && sec !== NONE ? 'أضف هني' : 'أضف كتاب'}</b><input type="file" accept="application/pdf,.pdf" multiple data-ch="pickBook" ${busy ? 'disabled' : ''} style="position:absolute;width:1px;height:1px;opacity:0"></label>`}</div>${nq && !L.length ? '<div class="cd ls"><div class="emp">ما لقيت كتاب بهالاسم.</div></div>' : ''}</div>${act}` };
 }
+// كتب مرآة الكمال الي انضافت قبل لا يعرفها البرنامج خذت رقم ثاني (was)، فصار الكتاب مرتين: مرة بملفه ومرة «أضف ملفه».
+// نجمعهم برقم واحد مع ملفه ومكانك فيه وعلاماته وتظليله وترتيبه. الملف ينتقل أول، وإذا ما انتقل ما نلمس شي
+const WAS = Object.entries(BOOKS).flatMap(([id, b]) => (b.was || []).map(w => [w, id])); let joining = null;
+export const join = () => joining ??= (async () => {
+  await loaded;
+  for (const [w, id] of WAS) {
+    const o = S.get('mb/' + w), f = have.has(w) && (o || A.book(id)) ? await S.file('pdf/' + w) : null;
+    if (f) { if (!have.has(id)) await S.saveFile('pdf/' + id, f); have.add(id); await S.dropFile('pdf/' + w); have.delete(w); }
+    if (!o) continue;
+    const c = S.get('mb/' + id) || A.card(id), own = !/لمن رام مصالح/.test(o.t || '') && o.t, at = p => S.list(p).filter(([k]) => k.split('/').includes(w));
+    S.set('mb/' + id, { ...c, t: own || c.t, sec: c.sec || o.sec, br: c.br ?? o.br, at: o.at || c.at, seed: f || have.has(id) ? undefined : c.seed, ...(o.up && !c.up && { up: 1, src: w }), ...(o.sh && { sh: 1, src: w }), ...(o.r2 && { r2: 1, src: w }) }); S.set('gv/' + id, 1);
+    if (S.get('b/' + w) && !S.get('b/' + id)) S.set('b/' + id, S.get('b/' + w)); S.del('b/' + w); if (S.get('last') === w) S.set('last', id);
+    for (const p of ['bm/', 'hl/', 'idx/', 'rp/', 'ord/bm/']) for (const [k, v] of at(p)) { const n = p + k.split('/').map(x => x === w ? id : x).join('/'); if (S.get(n) == null) S.set(n, v); S.del(p + k); }
+    const L = S.get('ord/books'); if (L?.includes(w)) S.set('ord/books', [...new Set(L.map(x => x === w ? id : x))]);
+    for (const p of ['s/act/', 'o/act/']) for (const [k, v] of S.list(p)) { const a = v.v || v; if (a.b?.[0] === w) { const y = { ...a, b: [id, a.b[1]] }; S.set(p + k, v.v ? { ...v, v: y } : y); } }
+    S.del('mb/' + w);
+  }
+})().catch(e => console.warn('join', e)).finally(() => { joining = null; });
+const twice = () => WAS.some(([w]) => S.get('mb/' + w) || have.has(w));
 // ملف كتاب انحذف من جهاز ثاني، أو كان واصل من حساب ثاني: ما له مكان بالقائمة، فينشال من الجهاز
 async function tidy() { for (const id of [...have]) { const r = [S.rec('mb/' + id), S.rec('s/book/' + id)].filter(Boolean); if (!A.book(id) && r.length && r.every(x => x.v == null && Date.now() - x.t > 6e5)) { await S.dropFile('pdf/' + id); have.delete(id); } }
   for (const k of (await S.files()).map(String)) if (k.startsWith('part/')) { const id = k.split('/')[1]; if (!A.book(id) || have.has(id)) await S.dropFile(k); } }
-export async function init(x) { render = x.render; await refresh(); tidy().catch(e => console.warn('tidy', e)); x.route(/^\/lib$/, lib); const R = await import('./reader.js'); x.route(/^\/book\/([\w-]+)$/, (o, id) => R.reader(id, o)); }
+export async function init(x) { render = x.render; await refresh(); if (twice()) await join(); S.on(k => { if (k === '*' && twice()) join().then(nudge); }); tidy().catch(e => console.warn('tidy', e)); x.route(/^\/lib$/, lib); const R = await import('./reader.js'); x.route(/^\/book\/([\w-]+)$/, (o, id) => R.reader(id, o)); }
