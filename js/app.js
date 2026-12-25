@@ -21,7 +21,7 @@ function morph(a, b) {
   const x = [...a.childNodes], y = [...b.childNodes];
   y.forEach((n, i) => { const o = x[i]; if (!o) return a.append(n); if (o.nodeType !== n.nodeType || o.nodeName !== n.nodeName) return o.replaceWith(n); if (n.nodeType === 3) { if (o.data !== n.data) o.data = n.data; return; } if (o.classList?.contains('ca') && n.classList.contains('ca')) return;
     for (const { name } of [...o.attributes]) if (!n.hasAttribute(name)) o.removeAttribute(name); for (const { name, value } of [...n.attributes]) if (o.getAttribute(name) !== value) o.setAttribute(name, value);
-    if ((o.nodeName === 'INPUT' || o.nodeName === 'TEXTAREA') && o !== document.activeElement) o.value = o.nodeName === 'INPUT' ? n.getAttribute('value') ?? '' : n.textContent; if (o.nodeName !== 'TEXTAREA') morph(o, n); });
+    if ((o.nodeName === 'INPUT' || o.nodeName === 'TEXTAREA') && o !== document.activeElement && !o.closest('#af')) o.value = o.nodeName === 'INPUT' ? n.getAttribute('value') ?? '' : n.textContent; if (o.nodeName !== 'TEXTAREA') morph(o, n); });
   for (const n of x.slice(y.length)) n.remove();
 }
 let live = null, lastP = '', depth = 0, ready = false; const scrolls = {};
@@ -52,8 +52,9 @@ export const retheme = theme;
 const beat = () => { const k = theme(); if (k !== tick) { tick = k; later(); } }; setInterval(beat, 20000); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') beat(); else S.flush(); }); addEventListener('pagehide', () => S.flush());
 
 (async () => {
+  const back = /[#&](access_token|error_code)=/.test(location.hash) && new URLSearchParams(location.hash.slice(1)); if (back) history.replaceState(null, '', location.pathname + location.search + '#/pass');   // راجع من رابط الإيميل، والإذن ما يبقى بالعنوان
   await S.open(); A.starts(); history.replaceState({ i: 0 }, ''); if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; const n = A.today(); if ((location.hash.slice(1) || '/') === '/') splash(n); tick = theme();
-  const more = await Promise.allSettled([import('./library.js'), import('./settings.js'), import('./sort.js').then(m => { hold = m.dragging; return m; }), import('./qada.js')]); await Promise.allSettled(more.map(m => m.status === 'fulfilled' ? m.value.init?.({ route, render: later, retheme }) : console.warn(m.reason)));   // ننتظر صفحات الكتب تجهز، عشان يفتح على نفس المكان الي تسكر فيه
+  const more = await Promise.allSettled([import('./library.js'), import('./settings.js'), import('./sort.js').then(m => { hold = m.dragging; return m; }), import('./qada.js')]); await Promise.allSettled(more.map(m => m.status === 'fulfilled' ? m.value.init?.({ route, render: later, retheme, back }) : console.warn(m.reason)));   // ننتظر صفحات الكتب تجهز، عشان يفتح على نفس المكان الي تسكر فيه
   ready = true; render(); try { navigator.storage?.persist?.(); } catch {}
   if ('serviceWorker' in navigator && isSecureContext && !/[?&]now=/.test(location.search)) { const r = await navigator.serviceWorker.register('sw.js'); navigator.serviceWorker.addEventListener('message', e => { if (e.data?.go) location.href = e.data.go; }); let had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) toast('في نسخة أحدث', 'حدّث', () => location.reload()); had = true; }); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') r.update().catch(() => {}); }); }
 })();

@@ -7,11 +7,19 @@ async function call(path, { method = 'POST', body, auth = true, raw, headers } =
 let refreshing = null;
 async function token() { const a = S.get('l/auth'); if (!a) throw new Err('no-auth', 401); if (a.exp - Date.now() > 60000) return a.at; refreshing ??= call('/auth/v1/token?grant_type=refresh_token', { auth: false, body: { refresh_token: a.rt } }).then(r => r.json()).then(keep).catch(e => { if (e.status === 400 || e.status === 401 || e.status === 403) { S.del('l/auth'); say('out'); } throw e; }).finally(() => { refreshing = null; }); return (await refreshing).at; }
 const keep = d => { const a = { at: d.access_token, rt: d.refresh_token, exp: Date.now() + d.expires_in * 1000, id: d.user.id, email: d.user.email }; S.set('l/auth', a); return a; };
-const MSG = { invalid_credentials: 'الإيميل أو كلمة السر غلط', user_already_exists: 'هالإيميل مسجل، ادخل فيه', email_exists: 'هالإيميل مسجل، ادخل فيه', weak_password: 'كلمة السر قصيرة، خلها ٨ حروف أو أكثر', signup_disabled: 'التسجيل مسكر', email_address_invalid: 'الإيميل مو صحيح', validation_failed: 'تأكد من الإيميل وكلمة السر', email_not_confirmed: 'لازم تأكد الإيميل من الرسالة الي وصلتك', over_request_rate_limit: 'حاولت وايد، اصبر دقيقة' };
+const MSG = { invalid_credentials: 'الإيميل أو كلمة السر غلط', user_already_exists: 'هالإيميل مسجل، ادخل فيه', email_exists: 'هالإيميل مسجل، ادخل فيه', weak_password: 'كلمة السر قصيرة، خلها ٨ حروف أو أكثر', signup_disabled: 'التسجيل مسكر', email_address_invalid: 'الإيميل مو صحيح', validation_failed: 'تأكد من الإيميل وكلمة السر', email_not_confirmed: 'لازم تأكد الإيميل من الرسالة الي وصلتك', over_request_rate_limit: 'حاولت وايد، اصبر دقيقة', over_email_send_rate_limit: 'انطلب وايد، اصبر شوي وجرب', email_address_not_authorized: 'البرنامج للحين ما يقدر يرسل لهالإيميل، كلم صاحب البرنامج', same_password: 'هذي نفس القديمة، اكتب وحدة ثانية', session_not_found: 'الرابط انتهى، اطلب واحد يديد', bad_jwt: 'الرابط انتهى، اطلب واحد يديد' };
 export const explain = e => MSG[e.message] || (e.status ? 'صار خطأ، جرب مرة ثانية' : 'ما في نت');
 export async function enter(email, pass, isNew) {
   const prev = S.get('l/uid'), d = await (await call(isNew ? '/auth/v1/signup' : '/auth/v1/token?grant_type=password', { auth: false, body: { email, password: pass } })).json(); if (!d.access_token) throw new Err('email_not_confirmed', 400);
   if (prev && prev !== d.user.id) await S.wipe().then(() => S.set('l/dev', Math.random().toString(36).slice(2, 8))).then(refresh); keep(d); S.set('l/uid', d.user.id); if (!prev || prev !== d.user.id) { S.set('l/cur', 0); } await sync();
+}
+// ---------- نسيت كلمة السر: رابط يوصل بالإيميل، ويفتح البرنامج ومعاه إذن مؤقت (back) يحط فيه كلمة سر يديدة
+export const forgot = email => call('/auth/v1/recover?redirect_to=' + encodeURIComponent(location.origin + location.pathname), { auth: false, body: { email } });
+let back = null; export const setBack = q => { back = q && q.get('access_token') ? q : null; }; export const backMail = () => { try { return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(back.get('access_token').split('.')[1].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)))).email || ''; } catch { return ''; } }; export const hasBack = () => !!back;
+// يرجع true إذا الجهاز حق نفس الحساب فدخل فيه على طول. وإذا لا، يدخل من الأيقونة بنفسه
+export async function newPass(password) {
+  const at = back.get('access_token'), h = { authorization: 'Bearer ' + at }, user = await (await call('/auth/v1/user', { method: 'PUT', auth: false, headers: h, body: { password } })).json(), same = S.get('l/uid') === user.id;
+  if (same) { keep({ access_token: at, refresh_token: back.get('refresh_token'), expires_in: +back.get('expires_in') || 3600, user }); sync(); } else call('/auth/v1/logout?scope=local', { auth: false, headers: h, body: {} }).catch(() => {}); back = null; return same;
 }
 export async function leave() { await sync().catch(() => {}); try { await call('/auth/v1/logout?scope=local', {}); } catch {} S.del('l/auth'); say('out'); }
 
