@@ -38,26 +38,35 @@
 | المشروع كله، وزر Resume project إذا توقف | https://supabase.com/dashboard/project/xweeclseltchpcqaehrv |
 | الحسابات المسجلة | https://supabase.com/dashboard/project/xweeclseltchpcqaehrv/auth/users |
 | تسكر التسجيل أو تفتحه (Allow new users to sign up) | https://supabase.com/dashboard/project/xweeclseltchpcqaehrv/auth/providers |
-| ملفات الكتب | https://supabase.com/dashboard/project/xweeclseltchpcqaehrv/storage/files |
+| ملفات الكتب القديمة (تفضى بروحها، لأن الكتب انتقلت لـ Cloudflare) | https://supabase.com/dashboard/project/xweeclseltchpcqaehrv/storage/files |
 | جم استهلكت من المساحة | https://supabase.com/dashboard/org/_/usage |
 | الخطة والدفع | https://supabase.com/dashboard/org/_/billing |
 
-### ٣. GitHub: ملفات البرنامج والموقع
+### ٣. Cloudflare: ملفات الكتب
+| شنو | الرابط |
+|---|---|
+| الكتب نفسها، وجم استهلكت من ١٠ جيجا | https://dash.cloudflare.com/?to=/:account/r2/overview |
+| برنامج المخزن (noor-books)، تشغيله وإيقافه | https://dash.cloudflare.com/?to=/:account/workers-and-pages |
+
+الرفع يوقف بروحه عند ٩٫٥ جيجا عشان ما تنحسب فلوس. لك ٢ جيجا (مع الكتب الثمانية)، وكل شخص نص جيجا.
+
+### ٤. GitHub: ملفات البرنامج والموقع
 | شنو | الرابط |
 |---|---|
 | ملفات البرنامج | https://github.com/Loptic32/noor |
 | نشر الموقع | https://github.com/Loptic32/noor/settings/pages |
+| ملفات برنامج المخزن | https://github.com/Loptic32/noor-books |
 
-### ٤. Claude
+### ٥. Claude
 أي تعديل بالشكل أو النصوص أو المميزات ينطلب بالمحادثة.
 
 ### انتبه
-- لا ينحذف حساب صاحب البرنامج ولا أي جدول أو ملف من Supabase.
+- لا ينحذف حساب صاحب البرنامج ولا أي جدول أو ملف من Supabase أو Cloudflare، ولا يتغير اسم noor-books ولا الـ subdomain، لأن البرنامج مربوط فيهم.
 - كلمة سر قاعدة البيانات وأي مفتاح يبدي بـ `sb_secret_` ما ينعطون لأحد.
 - المشروع المجاني يتوقف مؤقتاً إذا محد استخدمه أسبوع تقريباً، ويرجع من صفحة المشروع.
 
 ## ملاحظات الشغل
 - قاعدة من صاحب البرنامج: ما ينضاف أي عمل إلا وله مصدر من كتاب معتبر. الي بس بالمنتديات أو مشهور بين الناس ما ينضاف.
-- مخزن الكتب R2: الكود جاهز بـ `cloudflare/` و`js/sync.js`، ويشتغل أول ما ينحط عنوانه في `books` بـ `js/config.js`. ولمن يشتغل، ضيفه لقائمة التحكم فوق (لوحته: https://dash.cloudflare.com/?to=/:account/r2/overview).
+- مخزن الكتب R2 شغال: عنوانه في `books` بـ `js/config.js`، وكوده `cloudflare/worker.js`، والي يشتغل فعلاً نسخته بريبو `noor-books`. أي تعديل بالكود هني لازم ينتقل هناك عشان ينتشر.
 - الكتب الثمانية: أرقامهم وبصماتهم بـ `data/books.js`، وأغلفتهم `img/bk/`، وملفاتهم بمجلد `shared/` بالمخزن الخاص (مو بالريبو). `s/lib/<كتاب>` يعني ملفه وصل.
 - كل نشر: زيد رقم `V` بـ `sw.js`.
