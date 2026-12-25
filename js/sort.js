@@ -1,5 +1,5 @@
 // صفحة ترتيب وحدة حق كل القوائم: تسحب من اليمين، أو بالسهم، أو تكتب رقم المكان
-import * as S from './store.js'; import * as T from './time.js'; import * as A from './acts.js'; import { MONTHS } from '../data/events.js'; import { H, top, owner, HOME, bookShort } from './pages.js'; import { sorted, secs } from './library.js'; import { esc, $, $$, ico, head, toast, askNumber } from './ui.js';
+import * as S from './store.js'; import * as T from './time.js'; import * as A from './acts.js'; import { MONTHS } from '../data/events.js'; import { H, top, HOME, bookShort } from './pages.js'; import { sorted, secs } from './library.js'; import { esc, $, $$, ico, head, toast, askNumber } from './ui.js';
 const { ar } = T; let render = () => {}, ids = [], key = '', drag = false;
 const sl = a => a.sl?.length === 1 ? a.sl[0] === 'n' ? 'الليل' : 'الصبح' : '', acts = L => L.map(a => [a.id, a.t, [sl(a), A.moText(a), a.s || (a.b ? `${bookShort(a.b[0])} ص ${ar(a.b[1])}` : '')].filter(Boolean).join('، '), A.pinned(a.id)]);
 
@@ -19,7 +19,7 @@ export function listOf(k) {
 }
 
 export function sortPage(o) {
-  key = o.k || ''; const l = listOf(key); if (!l || !l.mine && !owner()) return { nav: -1, html: top('الترتيب') + '<div class="ct"><div class="cd ls"><div class="emp">ما في شي ترتبه هني.</div></div></div>' };
+  key = o.k || ''; const l = listOf(key); if (!l) return { nav: -1, html: top('الترتيب') + '<div class="ct"><div class="cd ls"><div class="emp">ما في شي ترتبه هني.</div></div></div>' };
   ids = l.L.map(x => x[0]); const man = !!A.ordGet(key), pins = l.L.some(x => x[3]);
   return { nav: -1, html: top('الترتيب', '<button data-do="back" aria-label="خلصت">' + ico('check', 24, 2) + '</button>') + `<div class="ct">${head(l.t, ar(ids.length))}<p class="sth">اسحب من ${ico('grip', 18, 2)} لفوق أو تحت، أو اضغط على الرقم وتكتب مكانه.${pins ? ' المثبت يطلع أول بالقائمة دايماً.' : ''}${!man && l.auto ? ` الترتيب الحين: ${l.auto}. أول ما تغيره يصير ترتيبك أنت.` : ''}</p>
     <div class="cd ls so1">${l.L.map(([id, t, s, p], i) => `<div class="rw sr0" data-id="${esc(id)}"><button class="grp" aria-label="اسحب: ${esc(t)}">${ico('grip', 22, 2)}</button><button class="num0" data-do="sPos" data-i="${i}" aria-label="رقم المكان ${ar(i + 1)}: ${esc(t)}">${ar(i + 1)}</button><div class="tx"><b>${esc(t)}</b>${s || p ? `<small>${esc([p ? 'مثبت' : '', s].filter(Boolean).join('، '))}</small>` : ''}</div><div class="mv"><button data-do="sMv" data-i="${i}" data-n="-1" ${i ? '' : 'disabled'} aria-label="ارفع: ${esc(t)}">${ico('up', 20, 2)}</button><button data-do="sMv" data-i="${i}" data-n="1" ${i < ids.length - 1 ? '' : 'disabled'} aria-label="نزّل: ${esc(t)}">${ico('dn', 20, 2)}</button></div></div>`).join('') || '<div class="emp">ما في شي ترتبه هني.</div>'}</div>

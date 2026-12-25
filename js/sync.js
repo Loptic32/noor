@@ -17,8 +17,8 @@ export async function leave() { await sync().catch(() => {}); try { await call('
 
 // ---------- تبادل: نرسل الي تغير، ونجيب الي تغير من آخر مرة
 export function sync() { if (!cloud() || !S.get('l/auth')) return Promise.resolve(); if (busy) { again = true; return busy; } busy = run().finally(() => { busy = null; if (again) { again = false; soon(); } }); return busy; }
-// أول مرة يدخل فيها الشخص الثاني: نشيل أي أعمال أو ترتيب انسوى بجهازه قبل، وياخذ شغل صاحب البرنامج كامل من الأول
-function fresh() { S.forget('o/'); const o = S.forget('s/').filter(r => r.v != null); S.set('l/shr0', o); S.set('l/cur', 0); S.set('l/shr', 1); }
+// أول مرة يدخل فيها الشخص الثاني: ياخذ شغل صاحب البرنامج كامل من الأول. والي ضافه أو رتبه بجهازه قبل الموافقة يصير حقه هو (me/)
+function fresh() { for (const { k, v } of S.forget('o/')) if (/^o\/(act|ord)\//.test(k) && v?.v && !S.get('me/' + k.slice(2))) S.set('me/' + k.slice(2), { v: v.v }); const o = S.forget('s/').filter(r => r.v != null); S.set('l/shr0', o); S.set('l/cur', 0); S.set('l/shr', 1); }
 // والكتب الي رفعها بجهازه قبل الموافقة تصير كتبه هو
 function books0() { const o = S.get('l/shr0'); if (!o || S.get('l/role') !== 'member') return; for (const r of o) { const id = r.k.startsWith('s/book/') && r.k.slice(7); if (id && !S.get('mb/' + id)) S.set('mb/' + id, { ...r.v, up: undefined }); } S.set('l/shr0', o.filter(r => !r.k.startsWith('s/book/'))); }
 // تثبيت صاحب البرنامج مع شغله، يوصل للباجي لمن يوصّله

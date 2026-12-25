@@ -1,4 +1,4 @@
-import * as S from './store.js'; import * as T from './time.js'; import * as A from './acts.js'; import * as Y from './sync.js'; import * as U from './push.js'; import { H, top, owner, go, dqText } from './pages.js'; import { $, ico, esc, head, toast, confirmBox, sheet } from './ui.js'; import { listOf } from './sort.js'; import { CFG } from './config.js';
+import * as S from './store.js'; import * as T from './time.js'; import * as A from './acts.js'; import * as Y from './sync.js'; import * as U from './push.js'; import { H, top, owner, go, dqText } from './pages.js'; import { $, ico, esc, head, star, toast, confirmBox, sheet } from './ui.js'; import { listOf } from './sort.js'; import { CFG } from './config.js';
 let render = () => {}, retheme = () => {};
 const sw = (on, d, l) => `<button class="sw ${on ? 'on' : ''}" role="switch" aria-checked="${!!on}" aria-label="${l}" ${d}></button>`;
 const STT = { ok: 'كل شي محفوظ', busy: 'قاعد يحفظ', wait: 'ما في نت، يحفظ أول ما يرجع', err: 'صار خطأ، بيحاول مرة ثانية', out: 'سجل دخولك مرة ثانية', pending: 'ينتظر موافقة صاحب البرنامج' };
@@ -13,12 +13,17 @@ export function page() {
 }
 // شغل صاحب البرنامج يوصل للباجي لمن يضغط هني بس
 const chg = n => n === 1 ? 'تغيير واحد' : n === 2 ? 'تغييرين' : `${T.ar(n)} ${n < 11 ? 'تغييرات' : 'تغيير'}`;
-const pubRow = () => { const n = A.waiting().length; return `<div class="srw">${ico('share', 23)}<div class="tx"><b>أعمالك وترتيبك حق الحسابات الباجية</b><small>${n ? `${chg(n)} عندك بس، ما ${n > 2 ? 'وصلتهم' : 'وصلهم'}` : 'عندهم كل شي سويته'}</small></div><button class="pl" data-do="pub" ${n ? '' : 'disabled'}>وصّلهم</button></div>`; };
+const pubRow = () => { const L = A.waiting(), n = L.filter(x => !x.own).length, k = L.length - n, mine = k ? `${k === 1 ? 'واحد' : k === 2 ? 'اثنين' : T.ar(k)} عندك بس` : ''; return `<div class="srw">${ico('share', 23)}<div class="tx"><b>أعمالك وترتيبك حق الحسابات الباجية</b><small>${n ? `${chg(n)} ما ${n > 2 ? 'وصلتهم' : 'وصلهم'}${k ? `، و${mine}` : ''}` : k ? `عندهم الي وصّلته، و${mine}` : 'عندهم كل شي سويته'}</small></div><button class="pl" data-do="pub" ${L.length ? '' : 'disabled'}>وصّلهم</button></div>`; };
 const KIND = { new: 'عمل يديد', edit: 'تعديل', del: 'حذف', back: 'رجع مثل الأصل', pin: 'تثبيت', unpin: 'شيل تثبيت', ord: 'ترتيب' };
+// يختار أي تعديلات توصل. الي يشيل عنه العلامة يظل عنده بس، وباجي الحسابات ما يتغير عليهم شي فيه
 H.pub = async () => {
-  const L = A.waiting(); if (!L.length) return;
-  if (await sheet(`<h3>توصّلهم للحسابات الباجية؟</h3><p>يطلع لهم مثل ما هو عندك. الي سووه بحساباتهم ما يتغير.</p><div class="ixl">${L.map(x => `<div class="mrow"><b style="font:600 15px/1.6 Plex">${esc(x.t === 'ord' ? listOf(x.id)?.t || 'قائمة' : x.name || 'عمل')}</b><span>${KIND[x.kind]}</span></div>`).join('')}</div><div class="shr"><button class="go" data-v="1">وصّلهم</button><button class="go soft" data-v="">مو الحين</button></div>`) !== '1') return;
-  A.publish(); render(); await Y.sync(); toast(Y.status().state === 'ok' ? 'وصلت، وتطلع لهم أول ما يفتحون البرنامج' : 'انحفظت، وتوصلهم أول ما يرجع النت');
+  const L = A.waiting(); if (!L.length) return; const on = new Set(L.filter(x => !x.own).map(x => x.k));
+  const v = await sheet(`<h3>شنو توصّل للباجي؟</h3><p>الي عليه علامة يوصل لهم. والي تشيل عنه العلامة يظل عندك بس، وما يتغير عندهم.</p><div class="ixl">${L.map(x => `<button class="mrow pk0" data-k="${esc(x.k)}">${star(28, on.has(x.k))}<b>${esc(x.t === 'ord' ? listOf(x.id)?.t || 'قائمة' : x.name || 'عمل')}</b><span>${KIND[x.kind]}</span></button>`).join('')}</div><div class="shr"><button class="go" data-ok></button><button class="go soft" data-v="">مو الحين</button></div>`, (d, close) => {
+    const go = $('[data-ok]', d), show = () => { for (const r of d.querySelectorAll('.pk0')) { const y = on.has(r.dataset.k); r.setAttribute('aria-pressed', y); r.classList.toggle('no', !y); r.querySelector('svg').outerHTML = star(28, y); } go.textContent = on.size ? on.size === L.length ? 'وصّلهم كلهم' : `وصّل ${chg(on.size)}` : 'خلهم عندي بس'; };
+    for (const r of d.querySelectorAll('.pk0')) r.onclick = () => { const k = r.dataset.k; on.has(k) ? on.delete(k) : on.add(k); show(); }; go.onclick = () => close({ ok: 1 }); show();
+  });
+  if (!v?.ok) return; A.publish([...on]); render(); if (!on.size) { await Y.sync(); return toast('يظلون عندك بس'); }
+  await Y.sync(); toast(Y.status().state === 'ok' ? 'وصلت، وتطلع لهم أول ما يفتحون البرنامج' : 'انحفظت، وتوصلهم أول ما يرجع النت');
 };
 const hm = h => { const m = Math.round(h * 60), x = Math.floor(m / 60) % 12 || 12; return `${T.ar(x)}:${T.ar(String(m % 60).padStart(2, '0'))}`; };
 H.setTh = e => { S.set('set/theme', e.dataset.t); retheme(); render(); };
