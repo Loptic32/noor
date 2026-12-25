@@ -13,7 +13,8 @@ export function listOf(k) {
   if (k === 'secs') return { t: 'أقسام الكتب', L: secs().map(x => [x, x, '']), auto: 'حسب الحروف', mine: 1 };
   if (m = k.match(/^p-(\w+)$/)) return A.PN[m[1]] && { t: 'تعقيبات ' + A.PN[m[1]], L: acts(A.taq(m[1])), pr: 1 };
   if (m = k.match(/^m(\d+)$/)) return { t: 'أعمال ' + A.monthName({ m: +m[1] }), L: acts(A.month(+m[1])) };
-  if (m = k.match(/^d(\d+)-(\d+)([nd])$/)) return { t: `أعمال ${m[3] === 'n' ? 'ليلة' : 'يوم'} ${ar(m[2])} ${MONTHS[m[1]]}`, L: acts(A.special({ y: n.cur.y, m: +m[1], d: +m[2], len: T.monthLen(n.cur.y, +m[1]) }, m[3])) };
+  if (m = k.match(/^d(\d+)-(\d+)([nd])$/)) return { t: `أعمال ${m[3] === 'n' ? 'ليلة' : 'يوم'} ${ar(m[2])} ${MONTHS[m[1]]}`, L: acts((+m[1] === n.cur.m && +m[2] === n.cur.d ? A.special : A.dated)({ y: n.cur.y, m: +m[1], d: +m[2], len: T.monthLen(n.cur.y, +m[1]) }, m[3])) };
+  if (m = k.match(/^k([0-6])([nd])$/)) return { t: `أعمال ${m[2] === 'n' ? 'ليلة' : 'يوم'} ${T.WD[m[1]]}`, L: acts(A.weekly(+m[1], m[2])) };
   if (m = k.match(/^bm\/(.+)$/)) return { t: 'علامات ' + bookShort(m[1]), L: A.marks(m[1]).map(([p, b]) => [p, b.t || 'صفحة ' + ar(p), b.t ? 'صفحة ' + ar(p) : '']), auto: 'حسب الصفحة', mine: 1 };
 }
 

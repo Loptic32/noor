@@ -70,7 +70,12 @@ export const month = (m, day, sl) => ordered(allActs().filter(a => a.w === 'm' &
 // m = 0 يعني كل شهر
 const monthHit = (a, h) => (a.m === h.m || a.m === 0) && !off(a, h);
 const dayHit = (a, h) => monthHit(a, h) && (a.wk === undefined || T.wday(T.hkey(h.y, h.m, h.d)) === a.wk) && a.d.some(d => (d < 0 ? h.len + 1 + d : d) === h.d);
-export const special = (h, pt) => ordered(allActs().filter(a => a.w === 'd' && dayHit(a, h) && (a.pt || 'd') === pt), `d${h.m}-${h.d}${pt}`);
+export const dated = (h, pt) => ordered(allActs().filter(a => a.w === 'd' && dayHit(a, h) && (a.pt || 'd') === pt), `d${h.m}-${h.d}${pt}`);
+// أعمال أيام الأسبوع (w: 'k'): كميل ليلة الجمعة والندبة يومها... ما لها مربع بروحها، تطلع مع أعمال نفس التاريخ وبعدها
+export const weekly = (wd, pt) => ordered(allActs().filter(a => a.w === 'k' && a.wd?.includes(wd) && (a.pt || 'd') === pt), `k${wd}${pt}`), hday = h => T.wday(T.hkey(h.y, h.m, h.d));
+export const special = (h, pt) => { const L = dated(h, pt); return ordered([...L, ...weekly(hday(h), pt).filter(a => !L.some(x => x.t === a.t))], `d${h.m}-${h.d}${pt}`); };
+// هالعمل حق هاليوم؟ (d وk بس)
+export const onDay = (a, h) => a.w === 'k' ? !!a.wd?.includes(hday(h)) : special(h, a.pt || 'd').includes(a);
 // تعقيب ينقال بشهر معين بس (mo). المغرب والعشا يتبعون اليوم الهجري الجاي. بدون يوم: كل القائمة
 const prMonth = (day, p) => T.hijri(p === 'maghrib' || p === 'isha' ? T.add(day, 1) : day).m;
 export const taq = (p, day) => { const m = day && prMonth(day, p); return ordered(allActs().filter(a => a.w === 'p' && (!a.p || a.p.includes(p)) && (!day || !a.mo || a.mo.includes(m))), 'p-' + p); };
