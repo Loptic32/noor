@@ -96,9 +96,8 @@ button,input,textarea,select{font:inherit;color:inherit;border:0;background:none
 
 /* شاشة الفتح */
 #sp{position:fixed;inset:0;z-index:99;overflow:hidden;background:#17224F center top/cover;transition:opacity .18s}#sp.out{opacity:0;pointer-events:none}#sp .bh{position:absolute;left:50%;bottom:0;width:max(110vw,46dvh);transform:translateX(-50%)}#sp .mn{position:absolute;left:86%;top:7%;transform:translate(-50%,-50%)}
-#sp .ay{position:absolute;left:50%;top:15%;width:min(86vw,560px,52dvh);aspect-ratio:1200/797;transform:translateX(-50%);filter:drop-shadow(0 6px 10px #0a143273)}#sp .ay i{position:absolute;inset:0;background:url(../img/ayah.webp) center/100% 100%;-webkit-mask:linear-gradient(to left,#000 0,#000 45%,#0000 55%,#0000 100%) 0 0/220% 100% no-repeat;mask:linear-gradient(to left,#000 0,#000 45%,#0000 55%,#0000 100%) 0 0/220% 100% no-repeat}
-#sp .ay .l1{clip-path:inset(0 0 47% 0)}#sp .ay .l2{clip-path:inset(53% 0 0 0)}
-@keyframes wr{from{-webkit-mask-position:0 0;mask-position:0 0}to{-webkit-mask-position:100% 0;mask-position:100% 0}}
+/* الآية بنص السما الفاضية فوق العلم (--f)، فما تركب على القبة */
+#sp .ay{--f:calc(100dvh - .89*max(110vw,46dvh));--a:max(170px,min(86vw,560px,52dvh,(var(--f) - 7dvh)/.664));position:absolute;left:50%;top:max(3dvh,(var(--f) - .664*var(--a))/2);width:var(--a);height:auto;transform:translateX(-50%);filter:drop-shadow(0 6px 10px #0a143273)}@media(max-width:500px){#sp .ay{top:max(7dvh + 26px,(var(--f) - .664*var(--a))/2)}}#sp.w .ay{--a:min(86vw,560px,52dvh);top:15%}
 
 @media (min-width:760px){
   .ct{max-width:760px;padding-left:22px;padding-right:22px}

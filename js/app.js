@@ -2,14 +2,13 @@ import * as S from './store.js'; import * as T from './time.js'; import * as A f
 const V = $('#v'), NV = $('#n'); const SKY = { fajr: '#17224F', day: '#2F80C6', asr: '#4A86BC', maghrib: '#2C2F6B', night: '#16204C' };
 if (location.hostname === 'localhost') { const t = new URLSearchParams(location.search).get('now'); if (t) A.setClock(t); globalThis.noor = { S, A, T }; }
 
-// ---------- شاشة الفتح: الآية تنكتب
-// ثانية وحدة بالضبط: ٨ أعشار للآية و٢ للانتقال
+// ---------- شاشة الفتح: صورة وحدة، والآية فيها من أول لحظة. ثانية ونص بالضبط
 function splash(n) {
-  try { if (sessionStorage.noorOpen) return; sessionStorage.noorOpen = 1; } catch {} const w = innerWidth >= 760 && innerWidth > innerHeight, d = document.createElement('div'), b = n.cur.m <= 2 ? 'b' : ''; d.id = 'sp'; d.setAttribute('aria-label', 'يهدي الله لنوره من يشاء');
-  d.style.backgroundImage = `url(img/sky${w ? 'w' : 't'}-${n.part}.webp)`; d.innerHTML = `${n.part === 'night' || n.part === 'fajr' ? moon(n.cur.d, 42) : ''}<img class="bh" src="img/sc${w ? 'w' : ''}${b}-${n.part}.webp" alt="">` + '<div class="ay"><i class="l1"></i><i class="l2"></i></div>'; document.body.append(d);
-  const end = () => { if (d.classList.contains('out')) return; d.classList.add('out'); setTimeout(() => d.remove(), 200); }; d.onclick = end; setTimeout(end, 800); const im = new Image(); im.src = 'img/ayah.webp'; const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-  for (const i of $$('.ay i', d)) if (!calm) { i.style.webkitMaskPosition = i.style.maskPosition = '0 0'; } else i.style.webkitMaskPosition = i.style.maskPosition = '100% 0';
-  Promise.race([im.decode().catch(() => {}), new Promise(r => setTimeout(r, 200))]).then(() => { if (!calm) { $('.l1', d).style.animation = 'wr .36s linear both'; $('.l2', d).style.animation = 'wr .28s linear .3s both'; } });
+  try { if (sessionStorage.noorOpen) return; sessionStorage.noorOpen = 1; } catch {} const w = innerWidth >= 760 && innerWidth > innerHeight, d = document.createElement('div'), b = n.cur.m <= 2 ? 'b' : '', sky = new Image(); sky.src = `img/sky${w ? 'w' : 't'}-${n.part}.webp`;
+  d.id = 'sp'; d.className = w ? 'w' : ''; d.setAttribute('aria-label', 'يهدي الله لنوره من يشاء'); d.style.backgroundColor = SKY[n.part]; d.innerHTML = `<div hidden>${n.part === 'night' || n.part === 'fajr' ? moon(n.cur.d, 42) : ''}<img class="bh" src="img/sc${w ? 'w' : ''}${b}-${n.part}.webp" alt=""><img class="ay" src="img/ayah.webp" alt=""></div>`; document.body.append(d);
+  const end = () => { if (d.classList.contains('out')) return; d.classList.add('out'); setTimeout(() => d.remove(), 200); }; d.onclick = end;
+  // السما والقبتين والآية يطلعون مع بعض
+  Promise.race([Promise.all([sky, ...$$('img', d)].map(i => i.decode().catch(() => {}))), new Promise(r => setTimeout(r, 400))]).then(() => { d.style.backgroundImage = `url(${sky.src})`; d.firstChild.hidden = false; setTimeout(end, 1300); });
 }
 
 // ---------- الصفحات

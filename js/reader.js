@@ -1,5 +1,5 @@
 // قارئ الكتب
-import * as S from './store.js'; import * as A from './acts.js'; import { ar } from './time.js'; import { H, top, go, owner } from './pages.js'; import { $, $$, ico, esc, toast, sheet, askText, confirmBox, norm } from './ui.js'; import { openPdf, draw } from './pdf.js'; import { INDEX } from '../data/index.js';
+import * as S from './store.js'; import * as A from './acts.js'; import { ar } from './time.js'; import { H, top, go, owner } from './pages.js'; import { $, $$, ico, esc, toast, sheet, askText, confirmBox, norm } from './ui.js'; import { openPdf, draw } from './pdf.js'; import { bring } from './library.js'; import { INDEX } from '../data/index.js';
 const MODES = [{ n: 'نهاري', b: [255, 255, 255], f: [27, 27, 27], s: '#F1F1F1', a: [23, 69, 138], h: '#FFD94D' }, { n: 'ورقي', b: [243, 230, 203], f: [59, 42, 24], s: '#E9D8B5', a: [138, 90, 30], h: '#F0B93A' }, { n: 'ليلي', b: [21, 27, 46], f: [239, 230, 210], s: '#222A44', a: [233, 199, 117], h: '#E9C775' }];
 const STEP = [1, 1.5, 2, 2.5], STN = ['الحجم الأصلي', 'أكبر مرة ونص', 'أكبر مرتين', 'أكبر مرتين ونص'], css = c => `rgb(${c})`;
 const lut = (f, b) => { const o = new Uint32Array(256); for (let i = 0; i < 256; i++) { const m = k => Math.round(f[k] + (b[k] - f[k]) * i / 255); o[i] = (255 << 24 | m(2) << 16 | m(1) << 8 | m(0)) >>> 0; } return o; };
@@ -23,7 +23,14 @@ class Reader {
       <footer class="rb"><div class="sl"><span class="pn"></span><input type="range" min="1" max="${this.n}" step="1" aria-label="الصفحة"><button class="pt" aria-label="اكتب رقم الصفحة">${ar(this.n)}</button></div><div class="fz"><span>أ</span><input type="range" min="0" max="3" step="1" aria-label="حجم الكلام"><span class="bg0">أ</span></div><div class="mds">${MODES.map((m, i) => `<button data-m="${i}"><i style="background:${css(m.b)};color:${css(m.f)}">أ</i><span>${m.n}</span></button>`).join('')}</div></footer></div>`;
     this.v = $('.pgv', el); this.i = $('.pgi', el); this.rng = $('.sl input', el); this.fr = $('.fz input', el); this.bind(); this.paint(); this.head(); this.start();
   }
-  async start() { try { this.doc = await docOf(this.id); if (cur !== this) return; if (this.doc.numPages !== this.n) this.n = this.doc.numPages; await this.show(this.p, { f: this.f }); } catch (e) { console.warn(e); if (cur === this) $('.ld', this.el).innerHTML = e.message === 'nofile' ? 'الكتاب مو بهالجهاز.<br><button data-a="lib">روح للكتب</button>' : 'ما انفتح الكتاب. <button data-a="lib">روح للكتب</button>'; } }
+  async start() {
+    const ld = $('.ld', this.el), lib = '<br><button data-a="lib">روح للكتب</button>', say = x => { if (cur === this) ld.innerHTML = x + lib; };
+    try { this.doc = await docOf(this.id); if (cur !== this) return; if (this.doc.numPages !== this.n) this.n = this.doc.numPages; await this.show(this.p, { f: this.f }); }
+    catch (e) {
+      console.warn(e); if (e.message !== 'nofile') return say('ما انفتح الكتاب.'); const job = cur === this && bring(this.id, p => { if (cur === this) ld.textContent = `قاعد ينزل ${ar(p)}٪`; }); if (!job) return say('الكتاب مو بهالجهاز.');
+      ld.classList.add('on'); try { await job; } catch (x) { console.warn(x); return say(x.name === 'QuotaExceededError' ? 'المساحة بالجهاز ما تكفي.' : 'ما نزل الكتاب، تأكد من النت.'); } if (cur === this) { ld.textContent = 'لحظة'; this.start(); }
+    }
+  }
   close() { this.save(true); clearTimeout(this.rt); clearTimeout(this.st); this.ac.abort(); this.ro.disconnect(); this.off(); this.dead = true; document.documentElement.style.overflow = ''; }
 
   // ---------- الألوان والعناوين

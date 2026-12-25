@@ -53,6 +53,7 @@ export function setCount(day, act, v) { const k = `c/${day}/${act}/${get('l/dev'
 export const addCount = (day, act, n) => setCount(day, act, count(day, act) + n);
 
 // ---------- الملفات (الكتب)
+export const solid = () => !!db;                                    // ينحفظ بالجهاز، مو بالذاكرة بس
 export const file = async k => db ? req(db.transaction('files').objectStore('files').get(k)) : mem.get(k);
 export const files = async () => db ? req(db.transaction('files').objectStore('files').getAllKeys()) : [...mem.keys()];
 const mem = new Map();
