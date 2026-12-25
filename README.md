@@ -22,6 +22,14 @@
 3. أول حساب يتسجل هو صاحب البرنامج، والي بعده ينتظر موافقته.
 4. التنبيهات: انشر `supabase/functions/push`، حط أسرارها (`PUSH_SECRET`, `VAPID_SUBJECT`, `VAPID_PUBLIC`, `VAPID_PRIVATE`)، وبعدين `supabase/cron.sql`.
 
+## مخزن الكتب (اختياري)
+
+مخزن Supabase المجاني جيجا وحدة. و`cloudflare/` مخزن ثاني على Cloudflare R2 (١٠ جيجا ببلاش)، ويوقف الرفع عند ٩٫٥ عشان ما تنحسب فلوس.
+
+1. فعّل R2 بحساب Cloudflare.
+2. انشر المخزن: [اضغط هني](https://deploy.workers.cloudflare.com/?url=https://github.com/Loptic32/noor/tree/main/cloudflare)، أو `npx wrangler deploy` من المجلد.
+3. حط عنوانه في `books` بـ `js/config.js`. الكتب المرفوعة من قبل تنتقل له بروحها.
+
 ## الاختبارات
 
     node test/time.test.mjs

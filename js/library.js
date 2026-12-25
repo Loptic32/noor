@@ -5,7 +5,7 @@ let known; export const loaded = new Promise(r => { known = r; });              
 export const refresh = async () => { have = new Set((await S.files()).map(String).filter(k => k.startsWith('pdf/')).map(k => k.slice(4))); known(); };
 export const hasFile = id => have.has(id), nudge = () => { if (location.hash.startsWith('#/lib')) render(); }, got = id => { have.add(id); nudge(); };
 // ينزل الكتاب من السحابة إذا موجود فيها
-export const bring = (id, prog) => cloud?.ready?.() && A.book(id)?.up ? cloud.download(id, prog) : null;
+export const bring = (id, prog) => cloud?.ready?.() && A.book(id) && cloud.has(A.book(id)) ? cloud.download(id, prog) : null;
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 const sha = async b => hex(await crypto.subtle.digest('SHA-256', await b.arrayBuffer()));
 export async function identify(f) { const h = (await sha(f.slice(0, 65536))).slice(0, 16); for (const [k, b] of Object.entries(BOOKS)) if (b.h === h && b.size === f.size) return { id: k, t: b.t, h }; const u = await sha(new Blob([f.slice(0, 65536), f.slice(-65536), String(f.size)]));               // أول الملف وآخره وحجمه، عشان ما يختلط كتابين
@@ -45,7 +45,7 @@ H.bkDel = async () => {
 };
 addEventListener('hashchange', () => { if (!location.hash.startsWith('#/lib')) { ed = false; sel.clear(); find = ''; } });
 document.addEventListener('input', e => { if (e.target.id === 'lbq') { find = e.target.value; render(); } });
-H.bkOpen = e => { const id = e.dataset.id, b = A.book(id), w = cloud?.where?.(id, b); if (have.has(id) || cloud?.ready?.() && b.up) return go('/book/' + id); toast(w === 'full' ? 'ما وصل لأن المساحة المجانية خلصت. ارفعه هني بنفسك ويكمل من نفس مكانك' : w === 'there' ? 'الكتاب ما خلص رفعه من الجهاز الثاني. افتح نور هناك والنت شغال' : 'الكتاب مو بهالجهاز. ارفعه هني ويكمل من نفس مكانك'); };
+H.bkOpen = e => { const id = e.dataset.id, b = A.book(id), w = cloud?.where?.(id, b); if (have.has(id) || cloud?.ready?.() && cloud.has(b)) return go('/book/' + id); toast(w === 'full' ? 'ما وصل لأن المساحة المجانية خلصت. ارفعه هني بنفسك ويكمل من نفس مكانك' : w === 'there' ? 'الكتاب ما خلص رفعه من الجهاز الثاني. افتح نور هناك والنت شغال' : 'الكتاب مو بهالجهاز. ارفعه هني ويكمل من نفس مكانك'); };
 const WH = { up: 'قاعد ينرفع', full: 'ما كفت المساحة', disk: 'ما كفت المساحة', wifi: 'ينزل بالواي فاي', soon: 'ينتظر دوره', there: 'مو بهالجهاز' }, at = (id, b) => { const w = cloud?.where?.(id, b); return typeof w === 'number' ? `قاعد ينزل ${ar(w)}٪` : WH[w] || (have.has(id) ? '' : 'مو بهالجهاز'); };
 
 export function lib() {

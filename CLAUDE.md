@@ -8,7 +8,7 @@
 
 ### ١. البرنامج نفسه: https://loptic32.github.io/noor/
 **الترس (الإعدادات)**
-- الحساب: دخول، حساب يديد، «نسيت كلمة السر؟»، والخروج من الجهاز.
+- الحساب: دخول، حساب يديد، والخروج من الجهاز.
 - الأشخاص: «وافق» أو «ارفض» الي يبي يدخل، و«أوقفه» إذا كان داخل.
 - «وصّلهم»: يدز أعمالك وترتيبك للحسابات الباجية.
 - مراجعة النصوص: الأعمال الي فيها شك، وسبب كل شك.
@@ -36,8 +36,6 @@
 | المشروع كله، وزر Resume project إذا توقف | https://supabase.com/dashboard/project/xweeclseltchpcqaehrv |
 | الحسابات المسجلة | https://supabase.com/dashboard/project/xweeclseltchpcqaehrv/auth/users |
 | تسكر التسجيل أو تفتحه (Allow new users to sign up) | https://supabase.com/dashboard/project/xweeclseltchpcqaehrv/auth/providers |
-| عنوان البرنامج الي ترجع له روابط الإيميل (Site URL) | https://supabase.com/dashboard/project/xweeclseltchpcqaehrv/auth/url-configuration |
-| الإيميل الي يرسل روابط كلمة السر (SMTP) | https://supabase.com/dashboard/project/xweeclseltchpcqaehrv/auth/smtp |
 | ملفات الكتب | https://supabase.com/dashboard/project/xweeclseltchpcqaehrv/storage/files |
 | جم استهلكت من المساحة | https://supabase.com/dashboard/org/_/usage |
 | الخطة والدفع | https://supabase.com/dashboard/org/_/billing |
@@ -55,3 +53,7 @@
 - لا ينحذف حساب صاحب البرنامج ولا أي جدول أو ملف من Supabase.
 - كلمة سر قاعدة البيانات وأي مفتاح يبدي بـ `sb_secret_` ما ينعطون لأحد.
 - المشروع المجاني يتوقف مؤقتاً إذا محد استخدمه أسبوع تقريباً، ويرجع من صفحة المشروع.
+
+## ملاحظات الشغل
+- مخزن الكتب R2: الكود جاهز بـ `cloudflare/` و`js/sync.js`، ويشتغل أول ما ينحط عنوانه في `books` بـ `js/config.js`. ولمن يشتغل، ضيفه لقائمة التحكم فوق (لوحته: https://dash.cloudflare.com/?to=/:account/r2/overview).
+- كل نشر: زيد رقم `V` بـ `sw.js`.
