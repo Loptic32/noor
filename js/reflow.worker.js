@@ -1,5 +1,5 @@
 import { components, textSize, SIZE, analyze, layout } from './reflow.js';
-const C = new Map(), KEEP = 4;                                   // آخر صفحات محللة
+const C = new Map(), KEEP = 3;                                   // آخر صفحات محللة (واحد حق الفردي وواحد حق الزوجي)
 const box = (g, W, H, k) => { const w = Math.round(W * k), h = Math.round(H * k), o = new Uint8Array(w * h); for (let y = 0; y < h; y++) { const a = Math.floor(y / k), b = Math.max(a + 1, Math.min(H, Math.ceil((y + 1) / k))); for (let x = 0; x < w; x++) { const c = Math.floor(x / k), d = Math.max(c + 1, Math.min(W, Math.ceil((x + 1) / k))); let s = 0, n = 0; for (let i = a; i < b; i++) for (let j = c; j < d; j++) { s += g[i * W + j]; n++; } o[y * w + x] = s / n; } } return { g: o, W: w, H: h }; };
 const inkOf = g => { const o = new Uint8Array(g.length); for (let i = 0; i < g.length; i++) o[i] = g[i] < 140 ? 1 : 0; return o; };
 
