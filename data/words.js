@@ -1,0 +1,2 @@
+// كلام صفحات الكتب الثمانية مقفول بملف words-7420507c23.bin، وهذا مفتاحه مقفول بقفل المخزن (cloudflare/worker.js، /box): ينفتح حق الحسابات الموافق عليها بس
+export const WORDS = {"f":"words-7420507c23.bin","n":2233654,"iv":"uJ5xg36tk0vYALWK","box":{"e":"BN17l1Dudr8v9Gvo1j5vmyBBuE1blYz3FMqJkr1pVNkPeD1YI1AY6a7h-E5i2vzdvxg6Fjf6DtDp1d5QEyepv2Q","iv":"usJRwZFSGX6gEGyr","c":"_usGCoGU82SjHbybhrOGCGtbA3Z8VwiI1qrijtkIMf3dONJOxfj3th_0LG3wSXJp"}};

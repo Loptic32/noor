@@ -15,6 +15,8 @@ export function fold(s, alt) {
   }
   m.push(s.length); return [o, m];
 }
+// نفس fold(s)[0] بس أسرع عشر مرات وبدون أماكن الحروف، حق كلام الكتب
+export const quick = s => s.replace(/[\u0610-\u061a\u064b-\u0655\u0657-\u065f\u06d6-\u06ed\u0640\u200b-\u200f\u202a-\u202eء\u0670\u0656]+/g, '').replace(/[أإآٱ]/g, 'ا').replace(/[ىئ]/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/[٠-٩]/g, d => DIG.indexOf(d));
 export const isUth = s => /[\u0671\u06e1\u0656\u0657\u065e]/.test(s);
 const PRE = '(?:[وف])?(?:[بكل])?(?:ال|لل)?', esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // «الرزق» و«للرزق» و«رزقك» كلها رزق. والكلمة لازم تبدي من أولها: «قضاء» ما تطلع «انقضاء»
