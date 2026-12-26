@@ -38,6 +38,7 @@
 
 ## الحقوق
 
-- نص القرآن: [quran-json](https://github.com/risan/quran-json)، رخصة CC BY-SA 4.0.
-- الخطوط: Amiri و Amiri Quran و IBM Plex Sans Arabic، رخصة SIL OFL 1.1.
+- نص القرآن: [quran-json](https://github.com/risan/quran-json)، رخصة CC BY-SA 4.0، ومطابق لنص مصحف المدينة (حفص).
+- خط السور: KFGQPC HAFS Uthmanic Script 2.2 من مجمع الملك فهد لطباعة المصحف الشريف، مجاني وينتشر مثل ما هو بدون بيع ولا تعديل.
+- باجي الخطوط: Amiri و Scheherazade New و IBM Plex Sans Arabic، رخصة SIL OFL 1.1.
 - عرض PDF: [PDF.js](https://mozilla.github.io/pdf.js/)، رخصة Apache 2.0.
