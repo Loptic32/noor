@@ -12,7 +12,7 @@ function splash(n) {
 }
 
 // ---------- الصفحات
-const R = [[/^\/?$/, () => P.home()], [/^\/taq\/(\w+)$/, (o, a) => P.taq(a, o)], [/^\/before\/(\w+)$/, (o, a) => P.before(a, o)], [/^\/one\/([gmd])$/, (o, a) => P.onePage(a)], [/^\/act\/([\w-]+)$/, (o, a) => P.actPage(a, o)], [/^\/hist\/([\w-]+)$/, (o, a) => P.hist(a, o)], [/^\/cal$/, P.calendar], [/^\/day\/([\d-]+)$/, (o, a) => P.dayPage(a, o)], [/^\/start$/, P.startPage], [/^\/acts$/, P.actsPage], [/^\/add$/, P.addPage], [/^\/log$/, P.logPage]];
+const R = [[/^\/?$/, () => P.home()], [/^\/taq\/(\w+)$/, (o, a) => P.taq(a, o)], [/^\/before\/(\w+)$/, (o, a) => P.before(a, o)], [/^\/one\/([gmd])$/, (o, a) => P.onePage(a)], [/^\/count\/([\w-]+)$/, (o, a) => P.countPage(a)], [/^\/act\/([\w-]+)$/, (o, a) => P.actPage(a, o)], [/^\/hist\/([\w-]+)$/, (o, a) => P.hist(a, o)], [/^\/cal$/, P.calendar], [/^\/day\/([\d-]+)$/, (o, a) => P.dayPage(a, o)], [/^\/start$/, P.startPage], [/^\/acts$/, P.actsPage], [/^\/add$/, P.addPage], [/^\/log$/, P.logPage]];
 export const route = (re, f) => R.push([re, f]);
 const parse = () => { const h = location.hash.slice(1) || '/', [p, s] = h.split('?'); return { h, p, o: Object.fromEntries(new URLSearchParams(s || '')) }; };
 

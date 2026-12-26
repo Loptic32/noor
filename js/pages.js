@@ -86,7 +86,9 @@ H.taqGo = e => { cur = { w: e.dataset.w, p: e.dataset.p, day: e.dataset.day, id:
 // السور بخط المصحف: الي معلم عليه إنه قرآن، أو أي سطر مكتوب بالرسم العثماني. رقم الآية يطلع بدائرته، فما نحط أقواس
 const UTH = /[\u0656\u0657\u065e\u0671\u06e1]/, ayat = s => s.replace(/\s*﴿([٠-٩]+)﴾/g, '\u00a0$1');
 // السطر الي يبدي بـ ~ شرح صغير، والباقي هو الذكر نفسه
-const lines = a => { const o = []; for (const l of a.x.split('\n')) { const k = l[0] === '~' ? 'hn' : a.q || UTH.test(l) ? 'q' : '', t = k === 'hn' ? l.slice(1) : l, e = o.at(-1); if (e && e[0] === k) e[1] += '\n' + t; else o.push([k, t]); } return o.map(([k, t]) => `<p class="${k}">${esc(k === 'q' ? ayat(t) : t)}</p>`).join(''); };
+// الي ينقال ١٠٠ مرة داخل العمل (زيارة عاشوراء): [رقم السطر، النص]. إذا تغير النص وما لقيناهم، ما يطلع زر العداد
+const hund = a => { if (!a.cn) return []; const L = (a.x || '').split('\n'), r = L.flatMap((l, i) => l[0] === '~' && /١٠٠ مرة/.test(l) && L[i + 1] && L[i + 1][0] !== '~' ? [[i + 1, L[i + 1]]] : []); return r.length === a.cn.length ? r : []; };
+const lines = a => { const o = [], af = (hund(a).at(-1)?.[0] ?? -9) + 1; for (const [i, l] of a.x.split('\n').entries()) { const k = l[0] === '~' ? 'hn' : a.q || UTH.test(l) ? 'q' : '', t = k === 'hn' ? l.slice(1) : l, e = o.at(-1); if (e && e[0] === k) e[1] += '\n' + t; else o.push([k, t, i]); } return o.map(([k, t, i]) => `<p class="${k}"${i === af ? ' data-af' : ''}>${esc(k === 'q' ? ayat(t) : t)}</p>`).join(''); };
 // السطر الي يبدي بـ ~ بالرواية عنوان: من أي كتاب وأي صفحة. الرواية الي كاتبها صاحب البرنامج بدون عنوان، ينكتب فوقها كتابها الي مختاره
 const from = a => a.r[0] === '~' ? '' : a.sc ? `~من ${ar(a.sc)}:\n` : a.b ? `~من ${BOOKS[a.b[0]]?.sh || A.book(a.b[0])?.t || 'الكتاب'} (ص ${ar(a.b[1])}):\n` : '';
 // ومكان [الدعاء] ينكتب نص الدعاء نفسه، فالرواية تطلع كاملة. إذا طويل وايد نقول إنه فوق
@@ -108,7 +110,7 @@ function group(w, n = A.today()) {
 }
 const pins = L => A.sort(L, () => false);                         // المثبت أول، والي خلص يبقى مكانه
 // نفس «واحد واحد» حق التعقيبات
-export function onePage(w) { const x = group(w), L = pins(x.L); return { nav: 0, html: top(x.t, (L.length > 1 ? tb('sort', `data-go="/sort?k=${x.k}"`, 'غيّر الترتيب') : '') + tb('pen', `data-go="/acts?${x.ed}"`, 'أضف أو عدّل')) + `<div class="ct">${L.length ? flow(w, L, x.c, x.t) : '<div class="cd ls"><div class="emp">ما في أعمال هني.</div></div>'}</div>` }; }
+export function onePage(w) { const x = group(w), L = pins(x.L); return { nav: 0, html: top(x.t, (L.length > 1 ? tb('sort', `data-go="/sort?k=${x.k}"`, 'غيّر الترتيب') : '') + tb('pen', `data-go="/acts?${x.ed}"`, 'أضف أو عدّل')) + `<div class="ct">${L.length ? flow(w, L, x.c, x.t) : '<div class="cd ls"><div class="emp">ما في أعمال هني.</div></div>'}</div>`, after: () => landing(jump)() }; }
 // البطاقة الي عليها الدور، وتحتها الي بعده والي خلص. of اسم المجموعة لمن تخلص
 function flow(w, L, c, of) {
   const { p, day } = c, ok = a => A.state(a, day, c).ok, ds = L.filter(ok), td = L.filter(a => !ok(a)), same = cur.w === w && cur.p === p && cur.day === day; let i = same ? L.findIndex(a => a.id === cur.id) : -1; if (i < 0) i = Math.max(0, L.findIndex(a => !ok(a))); const a = L[i], see = same && cur.see; cur = { w, p, day, id: a.id, see };
@@ -120,8 +122,22 @@ function single(a, c, i, L) {
   // العمل الي عدده بالشهر كله: تكتب جم قلت اليوم، و«خلصته» ما تنحط عشان ما يخلص بالغلط
   const btn = s.n === 1 || s.tally || s.ok && !s.free ? `<button class="tap wr" data-do="taqInc" ${d}>${s.ok ? 'خلص' : 'خلصته'}</button>` : `<div class="tp2">${big ? `<button class="tap wr" data-do="num" ${d}>اكتب رقم</button>` : `<button class="tap wr" data-do="all" data-nx="1" ${d}>خلصته</button>`}<button class="tap sf" data-do="taqInc" ${d} aria-label="زيد واحد">+١</button></div>`;
   return `<div class="cd tz">${frame}${sizer(`<small>${c.g ? '' : (A.moText(a) || (a.p ? 'خاص' : 'عام')) + '، '}${ar(i + 1)} من ${ar(L.length)}</small>`)}<h3>${esc(a.t)}</h3>${c.g && (inRow(a, c.day) || a.s) ? `<small>${esc(inRow(a, c.day) || a.s)}</small>` : ''}${a.parts ? parts(a, s.v) : `<div class="txt0 ${long ? 'lng' : ''}">${bodyText(a)}</div>${a.note ? `<p class="note">${esc(a.note)}</p>` : ''}`}${s.free ? `<small>${N(s.v)} مرة</small>` : s.n > 1 && !a.parts ? `<small>${N(s.v)} من ${N(s.n)}${big ? ' هالشهر' : ''}</small>` : ''}${rvTag(a)}
-  ${btn}<div class="skip"><button ${to(pv)}>${ico('back', 18, 2)}الي قبله</button><button data-go="/act/${a.id}${q({ day: c.day, p: c.p, sl: a.sl && c.sl })}">${c.g && !a.r ? 'صفحته' : 'الرواية'}</button><button ${to(nx)}>الي بعده${ico('left', 18, 2)}</button></div></div>`;
+  ${cntBtn(a)}${btn}<div class="skip"><button ${to(pv)}>${ico('back', 18, 2)}الي قبله</button><button data-go="/act/${a.id}${q({ day: c.day, p: c.p, sl: a.sl && c.sl })}">${c.g && !a.r ? 'صفحته' : 'الرواية'}</button><button ${to(nx)}>الي بعده${ico('left', 18, 2)}</button></div></div>`;
 }
+// ---------- عداد الي ينقال ١٠٠ مرة: يخلص الأول ويطلع الثاني، وبعدها يرجع للزيارة على الباجي منها
+let jump = ''; const landing = id => () => { if (jump !== id) return; jump = ''; const e = document.querySelector('[data-af]'); if (e) scrollTo(0, Math.max(0, scrollY + e.getBoundingClientRect().top - (document.querySelector('.tb')?.offsetHeight || 0) - 14)); };
+const tally = a => { const d = A.today().day, s = S.get('l/cn/' + a.id); return s?.d === d ? s : { d, i: 0, v: a.cn.map(() => 0) }; };
+const cntBtn = a => { if (!hund(a).length) return ''; const s = tally(a), n = s.v.reduce((x, y) => x + y, 0), all = s.v.every(v => v >= 100); return `<button class="ob cnb" data-go="/count/${a.id}"><span>عداد ${a.cn.join(' و')} ١٠٠ مرة</span>${n ? `<small>${all ? 'خلصتهم اليوم' : a.cn.map((t, i) => `${t} ${ar(s.v[i])}`).join('، ')}</small>` : ''}</button>`; };
+export function countPage(id) {
+  const a = A.act(id), H = a ? hund(a) : []; if (!H.length) return actPage(id, {}); let s = tally(a); if (s.v.every(v => v >= 100)) S.set('l/cn/' + id, s = { d: s.d, i: 0, v: a.cn.map(() => 0) });
+  const v = s.v[s.i]; return { nav: -1, html: top(a.t) + `<div class="ct cnp"><div class="sg">${a.cn.map((t, i) => `<button class="${i === s.i ? 'on' : ''}" data-do="cntAt" data-id="${id}" data-i="${i}" aria-pressed="${i === s.i}">${t}${s.v[i] ? ` ${s.v[i] >= 100 ? '✓' : ar(s.v[i])}` : ''}</button>`).join('')}</div><div class="cd dk">${frame}${sizer()}<p>${esc(H[s.i][1])}</p></div></div><div class="cnt"><button data-do="cnt" data-id="${id}" aria-label="زيد واحد" style="--v:${Math.min(100, v)}%"><b>${ar(v)}</b><span>من ١٠٠</span></button></div>` };
+}
+H.cntAt = e => { const a = A.act(e.dataset.id); S.set('l/cn/' + a.id, { ...tally(a), i: +e.dataset.i }); redraw(); scrollTo(0, 0); };
+H.cnt = e => {
+  const a = A.act(e.dataset.id), s = tally(a), v = [...s.v]; if (v[s.i] >= 100) return; v[s.i]++; const nx = v.findIndex(x => x < 100), full = v[s.i] >= 100; S.set('l/cn/' + a.id, { d: s.d, i: full && nx >= 0 ? nx : s.i, v }); buzz(full ? [30, 60, 40] : 8);
+  if (!full) return redraw(); if (nx >= 0) { toast(`خلصت ${a.cn[s.i]}، الحين ${a.cn[nx]}`); redraw(); return scrollTo(0, 0); }
+  jump = a.id; toast('خلصتهم، كمّل الباجي'); if (history.state?.i > 0) history.back(); else go('/act/' + a.id, 1);
+};
 // ينتقل للي بعده من الي ما خلصوا
 const nextUp = (a, c) => { const G = c.g && group(c.g), L = G ? pins(G.L) : a.w === 'b' ? A.before() : A.taq(c.p, c.day), i = L.findIndex(x => x.id === a.id), nx = [...L.slice(i + 1), ...L.slice(0, Math.max(0, i))].find(x => !A.state(x, c.day, G ? G.c : c).ok); cur = { w: c.g || a.w, p: c.p, day: c.day, id: (nx || a).id }; redraw(1); };
 H.taqInc = e => { const { a, c, s } = ctx(e); if (!s.ok || s.free) S.addCount(c.day, s.key, 1); const now = A.state(a, c.day, c); buzz(now.ok ? [18, 50, 30] : 8); if (now.ok && !s.free) nextUp(a, c); };
@@ -150,7 +166,7 @@ export function actPage(id, o) {
   const rv = A.doubt(a) && owner() ? `<div class="rvw"><p>${dqText(A.doubt(a))}</p><span>إذا صح اضغط «راجعته»، وإذا غلط عدله بالقلم.</span><button data-do="rev" data-id="${id}">راجعته</button></div>` : '';
   const when = a.w === 'd' && fut && on === false ? '' : '';
   if (a.w === 'r') return { nav: -1, html: top(a.t, tb('pen', `data-go="/add?id=${id}"`, 'عدّل')) + `<div class="ct">${txt}${rv}${riw}</div>` };
-  return { nav: -1, html: top(a.t, `<button data-do="pin" data-id="${id}" aria-pressed="${A.pinned(id)}" aria-label="ثبّت" class="${A.pinned(id) ? 'pon' : ''}">${pinIco(A.pinned(id))}</button>${tb('pen', `data-go="/add?id=${id}"`, 'عدّل')}`) + `<div class="ct two2"><div>${txt}${rv}${riw}</div><div>${when}${slots}${counter}${a.st && !fut ? runs(a, day) : ''}<button class="ob" data-go="/hist/${id}${q({ p, m: `${h.y}-${h.m}` })}">${ico('cal', 20)}تقويم هذا ${a.x || a.parts ? 'الذكر' : 'العمل'}</button></div></div>` };
+  return { nav: -1, html: top(a.t, `<button data-do="pin" data-id="${id}" aria-pressed="${A.pinned(id)}" aria-label="ثبّت" class="${A.pinned(id) ? 'pon' : ''}">${pinIco(A.pinned(id))}</button>${tb('pen', `data-go="/add?id=${id}"`, 'عدّل')}`) + `<div class="ct two2"><div>${txt}${cntBtn(a)}${rv}${riw}</div><div>${when}${slots}${counter}${a.st && !fut ? runs(a, day) : ''}<button class="ob" data-go="/hist/${id}${q({ p, m: `${h.y}-${h.m}` })}">${ico('cal', 20)}تقويم هذا ${a.x || a.parts ? 'الذكر' : 'العمل'}</button></div></div>`, after: landing(id) };
 }
 H.page = e => { const { b, p } = e.dataset; if (!A.book(b) && A.forAll(b)) S.set('mb/' + b, A.card(b)); if (!A.book(b)) { toast(`ارفع كتاب ${BOOKS[b]?.t || ''} أول`, 'الكتب', () => go('/lib')); return; } go(`/book/${b}?p=${p}`); };
 

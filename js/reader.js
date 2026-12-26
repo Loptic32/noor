@@ -133,8 +133,8 @@ class Reader {
   }
   end(dx, dy, e, s, moved) {
     const v = this.v, wide = this.i.offsetWidth * 1 > v.clientWidth + 4, st = this.strip; if (!st && Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.6 && (!wide || this.zoom === 1)) return this.turn(dx > 0 ? 1 : -1);
-    if (moved || Math.hypot(dx, dy) > 8 || e.timeStamp - s.t > 450 || e.target.closest('[data-a]')) return; const x = (e.clientX - v.getBoundingClientRect().left) / v.clientWidth; if (!st && this.zoom === 1 && x < .16) return this.turn(1); if (!st && this.zoom === 1 && x > .84) return this.turn(-1);
-    // بالنزول السطر يبقى مكانه لمن تختفي الأزرار
+    if (moved || Math.hypot(dx, dy) > 8 || e.timeStamp - s.t > 450 || e.target.closest('[data-a]')) return;
+    // الضغطة بأي مكان تخفي الأزرار أو تطلعها بس، والتقليب بالسحب.  بالنزول السطر يبقى مكانه لمن تختفي الأزرار
     const c = st ? st.cell?.host : this.zoom > 1.01 && this.i, y = c && c.getBoundingClientRect().top; this.ui = !this.ui; $('.rd', this.el).classList.toggle('bare', !this.ui); if (c) { const d = c.getBoundingClientRect().top - y; v.scrollTop += d; this.at0 += d; }
   }
   setZoom(z, cx, cy) { if (!this.r || z === this.zoom) return; if (this.strip) return this.strip.zoom(z, cx, cy); const v = this.v, r = this.i.getBoundingClientRect(), fx = (cx - r.left) / r.width, fy = (cy - r.top) / r.height, w = this.bw * z; this.zoom = z; v.classList.toggle('zm', z > 1.01); this.i.style.width = w + 'px'; for (const c of $$('canvas', this.i)) if (this.flow) { c.style.width = '100%'; c.style.height = 'auto'; } this.marks(); const q = this.i.getBoundingClientRect(); v.scrollLeft += q.left + fx * q.width - cx; v.scrollTop += q.top + fy * q.height - cy; }
