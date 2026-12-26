@@ -112,5 +112,10 @@ export const reading = () => { const ok = id => id && book(id) && !browse(id), l
 // ---------- السجل
 export function activeDays() { const s = new Set(); for (const id of S.acts()) for (const [d, v] of S.days(id)) if (v > 0) s.add(d); for (const [k, v] of S.list('rp/')) { const [d, b] = k.split('/'); if (v.length && !browse(b)) s.add(d); } return s; }
 export function streak(day, set = activeDays()) { let n = 0, d = set.has(day) ? day : T.add(day, -1); while (set.has(d)) { n++; d = T.add(d, -1); } return n; }
+// العمل الي عليه st (مثل دعاء العهد): الأيام الي انقرا فيها. ورا بعض now (اليوم الي ما خلص ما يقطعها)، وأطول مرة best، وكلها all
+export function run(a, day) {
+  const s = new Set(); for (const k of a.sl ? a.sl.map(x => `${a.id}.${x}`) : [a.id]) for (const [d, v] of S.days(k)) if (v >= (a.n || 1) && d <= day) s.add(d);
+  let best = 0, n = 0, was; for (const d of [...s].sort()) { n = was && T.add(was, 1) === d ? n + 1 : 1; best = Math.max(best, n); was = d; } return { now: streak(day, s), best, all: s.size };
+}
 export const pagesOn = day => S.list(`rp/${day}/`).reduce((m, [k, v]) => { const b = k.split('/')[0]; if (!browse(b)) for (const p of v) m.add(b + ':' + p); return m; }, new Set()).size;
 export function markPage(day, book, p) { const k = `rp/${day}/${book}/${S.get('l/dev')}`, a = S.get(k, []); if (!a.includes(p)) S.set(k, [...a, p].sort((x, y) => x - y)); }
