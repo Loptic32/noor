@@ -67,7 +67,7 @@ export const ordGet = k => mineOrd(k) ? S.get('ord/' + k) ?? (boss() ? own('ord/
 export function ordered(a, k, id = x => x.id, fresh = 1e4) { const o = ordGet(k); if (!o) return a; const i = new Map(o.map((x, j) => [x, j])); return a.map((x, j) => [x, (i.get(id(x)) ?? fresh) + j / 1e3]).sort((x, y) => x[1] - y[1]).map(x => x[0]); }
 export const marks = id => ordered(S.list(`bm/${id}/`).sort((a, b) => a[0] - b[0]), 'bm/' + id, x => x[0]);
 // دعاء المطالعة (r): ما ينحسب من الأعمال، زره فوق بصفحة الكتب
-export const studyDua = () => allActs().find(a => a.w === 'r');
+export const studyDua = () => allActs().find(a => a.w === 'r' && !a.of);
 export const everyDay = () => ordered(allActs().filter(a => a.w === 'g'), 'g');
 export const general = (day, sl) => ordered(allActs().filter(a => a.w === 'g' && (!a.wd || a.wd.includes(T.wday(day))) && (!sl || !a.sl || a.sl.includes(sl))), 'g');
 // أيام ما يطلع فيها العمل: no فيها شهر كامل '9' أو يوم '10-1'
