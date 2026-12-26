@@ -34,8 +34,9 @@ export const RV = 12; export const doubt = a => { const b = BASE.get(a.id); retu
 
 // ---------- الحين
 let fake = null; export const setClock = d => { fake = d; };
-export function today() {
-  const n = T.now(S.get('set/place', PLACE), fake ? new Date(fake) : new Date()), h = T.hijri(n.day), nx = T.add(n.day, 1), hn = T.hijri(nx);
+export const clock = () => fake ? new Date(fake) : new Date(), today = () => at(clock());
+export function at(date) {
+  const n = T.now(S.get('set/place', PLACE), date), h = T.hijri(n.day), nx = T.add(n.day, 1), hn = T.hijri(nx);
   return { ...n, h, nx, hn, cur: n.night ? hn : h, curDay: n.night ? nx : n.day };
 }
 

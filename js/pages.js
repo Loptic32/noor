@@ -18,7 +18,7 @@ export const nav = k => `<nav class="nv">${[['home', 'اليوم', '/'], ['book'
 const tb = (i, d, l) => `<button ${d} aria-label="${l}">${ico(i, 22)}</button>`;
 
 // ---------- سطر العمل
-const dys = n => `${ar(n)} ${n > 2 && n < 11 ? 'أيام' : 'يوم'}`, inRow = (a, day) => { const n = a.st ? A.run(a, day).now : 0; return n > 1 ? `${dys(n)} ورا بعض` : ''; };
+export const dys = n => `${ar(n)} ${n > 2 && n < 11 ? 'أيام' : 'يوم'}`, note = a => A.moText(a) || a.s || src(a) || 'وقته الحين.'; const inRow = (a, day) => { const n = a.st ? A.run(a, day).now : 0; return n > 1 ? `${dys(n)} ورا بعض` : ''; };
 const seen = {};                                                  // عرض المزيد مفتوح؟
 export const dataOf = (a, c) => `data-id="${a.id}" data-day="${c.day}"${c.sl && a.sl ? ` data-sl="${c.sl}"` : ''}${c.p ? ` data-p="${c.p}"` : ''}${c.tot ? ` data-tot="${c.tot}"` : ''}${c.g ? ` data-g="${c.g}"` : ''}`;
 export function row(a, c) {
@@ -166,7 +166,7 @@ export function actPage(id, o) {
   const rv = A.doubt(a) && owner() ? `<div class="rvw"><p>${dqText(A.doubt(a))}</p><span>إذا صح اضغط «راجعته»، وإذا غلط عدله بالقلم.</span><button data-do="rev" data-id="${id}">راجعته</button></div>` : '';
   const when = a.w === 'd' && fut && on === false ? '' : '';
   if (a.w === 'r') return { nav: -1, html: top(a.t, tb('pen', `data-go="/add?id=${id}"`, 'عدّل')) + `<div class="ct">${txt}${rv}${riw}</div>` };
-  return { nav: -1, html: top(a.t, `<button data-do="pin" data-id="${id}" aria-pressed="${A.pinned(id)}" aria-label="ثبّت" class="${A.pinned(id) ? 'pon' : ''}">${pinIco(A.pinned(id))}</button>${tb('pen', `data-go="/add?id=${id}"`, 'عدّل')}`) + `<div class="ct two2"><div>${txt}${cntBtn(a)}${rv}${riw}</div><div>${when}${slots}${counter}${a.st && !fut ? runs(a, day) : ''}<button class="ob" data-go="/hist/${id}${q({ p, m: `${h.y}-${h.m}` })}">${ico('cal', 20)}تقويم هذا ${a.x || a.parts ? 'الذكر' : 'العمل'}</button></div></div>`, after: landing(id) };
+  return { nav: -1, html: top(a.t, `<button data-do="pin" data-id="${id}" aria-pressed="${A.pinned(id)}" aria-label="ثبّت" class="${A.pinned(id) ? 'pon' : ''}">${pinIco(A.pinned(id))}</button>${tb('pen', `data-go="/add?id=${id}"`, 'عدّل')}`) + `<div class="ct two2"><div>${txt}${cntBtn(a)}${rv}${riw}</div><div>${when}${slots}${counter}${a.st && !fut ? runs(a, day) : ''}${BOX.bell?.(a) || ''}<button class="ob" data-go="/hist/${id}${q({ p, m: `${h.y}-${h.m}` })}">${ico('cal', 20)}تقويم هذا ${a.x || a.parts ? 'الذكر' : 'العمل'}</button></div></div>`, after: landing(id) };
 }
 H.page = e => { const { b, p } = e.dataset; if (!A.book(b) && A.forAll(b)) S.set('mb/' + b, A.card(b)); if (!A.book(b)) { toast(`ارفع كتاب ${BOOKS[b]?.t || ''} أول`, 'الكتب', () => go('/lib')); return; } go(`/book/${b}?p=${p}`); };
 

@@ -20,7 +20,6 @@
 1. شغل `supabase/schema.sql` في مشروع Supabase.
 2. حط الرابط والمفتاح العام في `js/config.js`. المفتاح العام مو سر، والحماية بقواعد قاعدة البيانات.
 3. أول حساب يتسجل هو صاحب البرنامج، والي بعده ينتظر موافقته.
-4. التنبيهات: انشر `supabase/functions/push`، حط أسرارها (`PUSH_SECRET`, `VAPID_SUBJECT`, `VAPID_PUBLIC`, `VAPID_PRIVATE`)، وبعدين `supabase/cron.sql`.
 
 ## مخزن الكتب (اختياري)
 
@@ -29,6 +28,8 @@
 1. فعّل R2 بحساب Cloudflare.
 2. انشر المخزن: [اضغط هني](https://deploy.workers.cloudflare.com/?url=https://github.com/Loptic32/noor/tree/main/cloudflare)، أو `npx wrangler deploy` من المجلد.
 3. حط عنوانه في `books` بـ `js/config.js`. الكتب المرفوعة من قبل تنتقل له بروحها.
+
+التنبيهات يرسلها نفس المخزن كل دقيقة (`triggers` بـ `wrangler.jsonc`)، ومفتاحها ينولد فيه أول مرة، فما تحتاج تحط أسرار.
 
 ## الاختبارات
 
