@@ -13,14 +13,14 @@ async function docOf(id) { if (!once.has(id)) { for (const d of once.values()) d
 
 export function reader(id, o) {
   const bk = A.book(id); if (!bk) return { nav: 1, html: top('الكتاب') + `<div class="ct"><div class="cd ls"><div class="emp">هالكتاب مو موجود. <button data-go="/lib">روح للكتب</button></div></div></div>` };
-  const key = 'book/' + id + (o.p ? '?' + o.p : ''); return { key, nav: -1, mount: el => new Reader(el, id, bk, o), again() {}, leave() { cur?.close(); cur = null; } };
+  const key = 'book/' + id + (o.p ? '?' + (o.v ?? '') + '.' + o.p : ''); return { key, nav: -1, mount: el => new Reader(el, id, bk, o), again() {}, leave() { cur?.close(); cur = null; } };
 }
 let cur = null;
 
 class Reader {
   constructor(el, id, bk, o) {
     cur = this; Object.assign(this, { el, id, bk, n: bk.n, pages: new Map(), tool: false, zoom: 1, boxes: [], ui: true, br: A.browse(id) }); const saved = S.get('b/' + id);
-    this.mode = S.get('l/mode') ?? (document.documentElement.classList.contains('n') ? 2 : 0); this.z0 = S.get('l/bz') ?? [1, 1.4, 2, 2.5][S.get('l/fz', 0)] ?? 1; this.way = S.get('l/way') === 't' ? 't' : 'n'; this.visit = !this.br && !!(o.p && (!saved || +o.p !== saved.p)) && !!saved; this.p = Math.min(this.n, Math.max(1, +o.p || saved?.p || 1)); this.f = o.p ? 0 : saved?.f || 0; if (!this.br && (!o.p || !saved)) S.set('last', id);
+    this.mode = S.get('l/mode') ?? (document.documentElement.classList.contains('n') ? 2 : 0); this.z0 = S.get('l/bz') ?? [1, 1.4, 2, 2.5][S.get('l/fz', 0)] ?? 1; this.way = S.get('l/way') === 't' ? 't' : 'n'; this.visit = !this.br && !!(o.p && (!saved || +o.p !== saved.p)) && !!saved; this.p = Math.min(this.n, Math.max(1, +o.p || saved?.p || 1)); this.f = o.p ? 0 : saved?.f || 0; if (o.v != null) { this.vol = [+o.v, +o.p]; this.visit = !this.br && !!saved; this.p = 1; } if (!this.br && (!o.p || !saved)) S.set('last', id);
     el.innerHTML = `<div class="rd"><header class="rt"><button data-a="back" aria-label="رجوع">${ico('back', 24, 2)}</button><b>${esc(bk.t)}</b><button data-a="index" aria-label="الفهرس">${ico('list', 22)}</button><button data-a="tool" aria-label="التظليل" aria-pressed="false">${ico('hl', 22)}</button><button data-a="mark" aria-label="علامة" aria-pressed="false">${ico('mark', 22)}</button></header>
       <div class="vs" hidden></div><div class="pgv" tabindex="0" aria-label="الصفحة"><div class="pgi"></div></div><div class="ld" role="status">لحظة</div>
       <footer class="rb"><div class="sl"><span class="pn"></span><input type="range" min="1" max="${this.n}" step="1" aria-label="الصفحة"><button class="pt" aria-label="اكتب رقم الصفحة">${ar(this.n)}</button></div><div class="fz"><button data-a="small" aria-label="صغّر الكلام">أ</button><input type="range" min="0" max="8" step="1" aria-label="حجم الكلام"><button data-a="big" class="bg0" aria-label="كبّر الكلام">أ</button></div><div class="mds">${MODES.map((m, i) => `<button data-m="${i}"><i style="background:${css(m.b)};color:${css(m.f)}">أ</i><span>${m.n}</span></button>`).join('')}<button data-a="flip" class="way"></button></div></footer></div>`;
@@ -28,7 +28,7 @@ class Reader {
   }
   async start() {
     const ld = $('.ld', this.el), lib = '<br><button data-a="lib">روح للكتب</button>', say = x => { if (cur === this) ld.innerHTML = x + lib; };
-    try { this.doc = await docOf(this.id); if (cur !== this) return; if (this.doc.numPages !== this.n) this.n = this.doc.numPages; await this.show(this.p, { f: this.f }); }
+    try { this.doc = await docOf(this.id); if (cur !== this) return; if (this.doc.numPages !== this.n) this.n = this.doc.numPages; if (this.vol) { this.pt = await parts(this.id, this.bk, this.doc); const x = this.pt.find(y => y.v === this.vol[0]); this.p = Math.min(this.n, (x?.a || 1) - 1 + this.vol[1]); this.vol = null; if (cur !== this) return; } await this.show(this.p, { f: this.f }); }
     catch (e) {
       console.warn(e); if (e.message !== 'nofile') return say('ما انفتح الكتاب.'); const job = cur === this && bring(this.id, p => { if (cur === this) ld.textContent = `قاعد ينزل ${ar(p)}٪`; }); if (!job) return say('الكتاب مو بهالجهاز.');
       ld.classList.add('on'); try { await job; } catch (x) { console.warn(x); return say(x.name === 'QuotaExceededError' ? 'المساحة بالجهاز ما تكفي.' : 'ما نزل الكتاب، تأكد من النت.'); } if (cur === this) { ld.textContent = 'لحظة'; this.start(); }

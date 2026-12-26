@@ -22,3 +22,8 @@ export async function parts(id, bk, doc) {
   if (kn === 'kafi') { let p = 0; return (await order(doc, KAFI)).map(v => { const b = KAFI[v], r = { id, v, k: id + ':' + v, t: 'الجزء ' + ORD[v], a: p + 1, z: p + b.n, I: parse(b.x, p) }; p += b.n; return r; }).sort((a, b) => a.v - b.v); }
   return cut(id, kn ? of(kn) : await marks(doc).catch(() => []));
 }
+// حق البحث: عناوين الكتاب بدون ما نفتح ملفه. الكافي كل جزء بروحه (v)، وصفحاته من أول الجزء
+export async function heads(id, bk) {
+  const { TEXT, KAFI } = await import('../data/fihris.js'); if (INDEX[id] || TEXT[id]) return [{ t: '', I: INDEX[id] || parse(TEXT[id]) }];
+  const t = norm(bk.t || ''), kn = KNOW.find(([, m, r, s]) => m === bk.n && (!r || r.test(t) || s === bk.size))?.[0]; return kn === 'kafi' ? KAFI.map((b, v) => ({ v, t: 'الجزء ' + ORD[v], I: parse(b.x) })) : kn ? [{ t: '', I: parse(TEXT[kn]) }] : [];
+}
