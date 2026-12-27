@@ -4,10 +4,14 @@ let db = null; const M = new Map(), subs = new Set(), C = new Map();   // C: ع�
 export const isLocal = k => k.startsWith('l/'), isShared = k => k.startsWith('s/'), isOwners = k => k.startsWith('s/') || k.startsWith('o/');
 const req = r => new Promise((a, b) => { r.onsuccess = () => a(r.result); r.onerror = () => b(r.error); });
 
+let nm; const link = async () => { const o = indexedDB.open(nm, 1); o.onupgradeneeded = () => { o.result.createObjectStore('kv', { keyPath: 'k' }); o.result.createObjectStore('files'); }; const d = await req(o); d.onversionchange = () => d.close(); db = d; };
+// الجهاز أحياناً يقطع التخزين والبرنامج مفتوح (مثل الآيفون لمن يرجع من الخلفية)، فنشبك من يديد
+const alive = async () => { try { db.transaction('kv'); } catch { await link(); } };
+// نور مفتوح مرتين بنفس الجهاز: الي ينكتب بواحد يوصل للثاني على طول
+const bc = typeof BroadcastChannel === 'function' ? new BroadcastChannel('noor') : null; if (bc) bc.onmessage = e => { if (e.data === 'wipe') return location.reload(); let n = 0; for (const r of e.data) { const o = M.get(r.k); if (o && o.t >= r.t) { if (o.t === r.t && !r.d) o.d = 0; continue; } tally(r.k, o?.v, -1); M.set(r.k, r); tally(r.k, r.v, 1); n++; } if (n) emit('*'); };
 export async function open(name = 'noor') {
   try {
-    const o = indexedDB.open(name, 1); o.onupgradeneeded = () => { o.result.createObjectStore('kv', { keyPath: 'k' }); o.result.createObjectStore('files'); };
-    db = await req(o); db.onversionchange = () => db.close();
+    nm = name; await link();
     for (const r of await req(db.transaction('kv').objectStore('kv').getAll())) { M.set(r.k, r); tally(r.k, r.v, 1); }
   } catch (e) { console.warn('storage', e); db = null; }
   if (!get('l/dev')) set('l/dev', Math.random().toString(36).slice(2, 8)); return !!db;
@@ -16,16 +20,18 @@ export async function open(name = 'noor') {
 // ---------- كتابة مجمّعة
 let pend = new Map(), timer = 0;
 function put(r) { pend.set(r.k, r); if (!timer) timer = setTimeout(flush, 40); }
-export function flush() {
-  clearTimeout(timer); timer = 0; if (!db || !pend.size) { pend.clear(); return Promise.resolve(); }
-  const a = [...pend.values()]; pend = new Map(); const t = db.transaction('kv', 'readwrite'), s = t.objectStore('kv'); for (const r of a) s.put(r);
-  return new Promise((ok, no) => { t.oncomplete = ok; t.onerror = t.onabort = () => { console.warn('save failed', t.error); emit('error', t.error); no(t.error); }; }).catch(() => {});
+const save = a => { const t = db.transaction('kv', 'readwrite'), s = t.objectStore('kv'); for (const r of a) s.put(r); return new Promise((ok, no) => { t.oncomplete = ok; t.onerror = t.onabort = () => no(t.error); }); };
+export async function flush() {
+  clearTimeout(timer); timer = 0; if (!db || !pend.size) return pend.clear();
+  const a = [...pend.values()]; pend = new Map(); try { await save(a); } catch (e) { try { await link(); await save(a); } catch (x) { console.warn('save failed', e, x); return emit('error', x); } } bc?.postMessage(a);
 }
 const emit = (k, v) => { for (const f of subs) f(k, v); };
 export const on = f => (subs.add(f), () => subs.delete(f));
 
 export const get = (k, d) => { const r = M.get(k); return r && r.v != null ? r.v : d; };
 export const rec = k => M.get(k);
+// آخر قيمة محفوظة بالجهاز، حتى لو الي كتبها شباك ثاني
+export async function reread(k) { if (db) try { await flush(); await alive(); const r = await req(db.transaction('kv').objectStore('kv').get(k)), o = M.get(k); if (r && (!o || r.t > o.t)) M.set(k, r); } catch (e) { console.warn(e); } return get(k); }
 export function set(k, v) {
   const o = M.get(k); if (o && JSON.stringify(o.v) === JSON.stringify(v)) return; tally(k, o?.v, -1);
   const r = { k, v, t: Math.max(Date.now(), (o?.t || 0) + 1), d: isLocal(k) ? 0 : 1 }; M.set(k, r); tally(k, v, 1); put(r); emit(k, v);
@@ -41,7 +47,7 @@ export function apply(rows, force) { let n = 0; for (const { k, v, t } of rows) 
 // يشيل صفوف من الجهاز نفسه بدون ما يعلّم إنها انمسحت
 export function forget(p) { const o = []; for (const [k, r] of [...M]) if (k.startsWith(p)) { M.delete(k); tally(k, r.v, -1); pend.delete(k); o.push(r); } if (db && o.length) { const s = db.transaction('kv', 'readwrite').objectStore('kv'); for (const r of o) s.delete(r.k); } if (o.length) emit('*'); return o; }
 export const all = () => [...M.values()];
-export async function wipe() { M.clear(); C.clear(); pend.clear(); if (db) { const t = db.transaction(['kv', 'files'], 'readwrite'); t.objectStore('kv').clear(); t.objectStore('files').clear(); await new Promise(r => { t.oncomplete = r; }); } }
+export async function wipe() { M.clear(); C.clear(); pend.clear(); if (db) { await alive(); const t = db.transaction(['kv', 'files'], 'readwrite'); t.objectStore('kv').clear(); t.objectStore('files').clear(); await new Promise(r => { t.oncomplete = r; }); } bc?.postMessage('wipe'); }
 
 // ---------- العدادات: c/<اليوم>/<العمل>/<الجهاز>. كل جهاز له سطره والمجموع يجمعهم، فما يضيع شي
 function tally(k, v, s) { if (!k.startsWith('c/') || typeof v !== 'number') return; const [, day, act] = k.split('/'); let m = C.get(act); if (!m) C.set(act, m = new Map()); m.set(day, (m.get(day) || 0) + s * v); }
@@ -54,8 +60,8 @@ export const addCount = (day, act, n) => setCount(day, act, count(day, act) + n)
 
 // ---------- الملفات (الكتب)
 export const solid = () => !!db;                                    // ينحفظ بالجهاز، مو بالذاكرة بس
-export const file = async k => db ? req(db.transaction('files').objectStore('files').get(k)) : mem.get(k);
-export const files = async () => db ? req(db.transaction('files').objectStore('files').getAllKeys()) : [...mem.keys()];
+export const file = async k => db ? (await alive(), req(db.transaction('files').objectStore('files').get(k))) : mem.get(k);
+export const files = async () => db ? (await alive(), req(db.transaction('files').objectStore('files').getAllKeys())) : [...mem.keys()];
 const mem = new Map();
-export async function saveFile(k, blob) { if (!db) { mem.set(k, blob); return; } const t = db.transaction('files', 'readwrite'); t.objectStore('files').put(blob, k); await new Promise((a, b) => { t.oncomplete = a; t.onerror = t.onabort = () => b(t.error); }); }
-export async function dropFile(k) { mem.delete(k); if (db) await req(db.transaction('files', 'readwrite').objectStore('files').delete(k)); }
+export async function saveFile(k, blob) { if (!db) { mem.set(k, blob); return; } await alive(); const t = db.transaction('files', 'readwrite'); t.objectStore('files').put(blob, k); await new Promise((a, b) => { t.oncomplete = a; t.onerror = t.onabort = () => b(t.error); }); }
+export async function dropFile(k) { mem.delete(k); if (db) await alive().then(() => req(db.transaction('files', 'readwrite').objectStore('files').delete(k))); }

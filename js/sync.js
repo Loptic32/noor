@@ -5,7 +5,14 @@ const J = { 'content-type': 'application/json', apikey: CFG.key };
 class Err extends Error { constructor(m, st) { super(m); this.status = st; } }
 async function call(path, { method = 'POST', body, auth = true, raw, headers } = {}) { const h = { ...J, ...headers }; if (auth) h.authorization = 'Bearer ' + await token(); const r = await fetch(CFG.url + path, { method, headers: h, body: raw ?? (body === undefined ? undefined : JSON.stringify(body)) }); if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Err(e.error_code || e.msg || e.message || e.error_description || String(r.status), r.status); } return r; }
 let refreshing = null;
-async function token() { const a = S.get('l/auth'); if (!a) throw new Err('no-auth', 401); if (a.exp - Date.now() > 60000) return a.at; refreshing ??= call('/auth/v1/token?grant_type=refresh_token', { auth: false, body: { refresh_token: a.rt } }).then(r => r.json()).then(keep).catch(e => { if (e.status === 400 || e.status === 401 || e.status === 403) { S.del('l/auth'); say('out'); } throw e; }).finally(() => { refreshing = null; }); return (await refreshing).at; }
+async function token() { const a = S.get('l/auth'); if (!a) throw new Err('no-auth', 401); if (live(a)) return a.at; refreshing ??= turn(renew).finally(() => { refreshing = null; }); return (await refreshing).at; }
+// نور ممكن يكون مفتوح مرتين بنفس الجهاز (التطبيق والمتصفح). واحد بس يجدد الدخول، والثاني ياخذ الي جدده، لأن Supabase يسكر الجلسة كلها إذا انرسل له رمز قديم
+const turn = f => navigator.locks ? navigator.locks.request('noor-auth', f) : f(), live = a => a && a.exp - Date.now() > 60000;
+async function renew() {
+  const a = await S.reread('l/auth'); if (!a) throw new Err('no-auth', 401); if (live(a)) return a;
+  try { const d = keep(await (await call('/auth/v1/token?grant_type=refresh_token', { auth: false, body: { refresh_token: a.rt } })).json()); await S.flush(); return d; }
+  catch (e) { if (![400, 401, 403].includes(e.status)) throw e; const b = await S.reread('l/auth'); if (b && b.rt !== a.rt && live(b)) return b; S.del('l/auth'); say('out'); throw e; }
+}
 const keep = d => { const a = { at: d.access_token, rt: d.refresh_token, exp: Date.now() + d.expires_in * 1000, id: d.user.id, email: d.user.email }; S.set('l/auth', a); return a; };
 const MSG = { invalid_credentials: 'الإيميل أو كلمة السر غلط', user_already_exists: 'هالإيميل مسجل، ادخل فيه', email_exists: 'هالإيميل مسجل، ادخل فيه', weak_password: 'كلمة السر قصيرة، خلها ٨ حروف أو أكثر', signup_disabled: 'التسجيل مسكر', email_address_invalid: 'الإيميل مو صحيح', validation_failed: 'تأكد من الإيميل وكلمة السر', email_not_confirmed: 'لازم تأكد الإيميل من الرسالة الي وصلتك', over_request_rate_limit: 'حاولت وايد، اصبر دقيقة' };
 export const explain = e => MSG[e.message] || (e.status ? 'صار خطأ، جرب مرة ثانية' : 'ما في نت');
@@ -13,7 +20,7 @@ export async function enter(email, pass, isNew) {
   const prev = S.get('l/uid'), d = await (await call(isNew ? '/auth/v1/signup' : '/auth/v1/token?grant_type=password', { auth: false, body: { email, password: pass } })).json(); if (!d.access_token) throw new Err('email_not_confirmed', 400);
   if (prev && prev !== d.user.id) await S.wipe().then(() => S.set('l/dev', Math.random().toString(36).slice(2, 8))).then(refresh); keep(d); S.set('l/uid', d.user.id); if (!prev || prev !== d.user.id) { S.set('l/cur', 0); } await sync();
 }
-export async function leave() { await sync().catch(() => {}); try { await call('/auth/v1/logout?scope=local', {}); } catch {} S.del('l/auth'); say('out'); }
+export async function leave(before) { await sync().catch(() => {}); await before?.(); try { await call('/auth/v1/logout?scope=local', {}); } catch {} S.del('l/auth'); say('out'); }
 
 // ---------- تبادل: نرسل الي تغير، ونجيب الي تغير من آخر مرة
 export function sync() { if (!cloud() || !S.get('l/auth')) return Promise.resolve(); if (busy) { again = true; return busy; } busy = run().finally(() => { busy = null; if (again) { again = false; soon(); } }); return busy; }
