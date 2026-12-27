@@ -60,6 +60,9 @@ export function state(a, day, { sl, p, h } = {}) {
   return { key, v, n: a.n || 1, ok: v >= (a.n || 1) };
 }
 
+// يخلي مجموع الشهر رقم معين: الزيادة على هاليوم، والنقص من هاليوم وبعدين الأيام الي قبله
+export function setMonth(a, day, to) { const d = Math.max(0, to) - state(a, day).v; if (d >= 0) return S.addCount(day, a.id, d); let left = -d; const [from, end] = range(T.hijri(day)), L = [...S.days(a.id)].filter(([k, v]) => v > 0 && k >= from && k <= end).map(x => x[0]).sort((x, y) => (y === day) - (x === day) || (x < y ? 1 : -1)); for (const k of L) { const n = S.count(k, a.id), c = Math.min(n, left); S.setCount(k, a.id, n - c); if (!(left -= c)) break; } }
+
 // ---------- القوائم
 // ترتيب الأعمال حق صاحب البرنامج، ويوصل للباجي لمن يوصّله. ترتيب الكتب وأقسامها وعلاماتها حق كل شخص بروحه
 const mineOrd = k => k.startsWith('bm/') || k === 'books' || k === 'secs';

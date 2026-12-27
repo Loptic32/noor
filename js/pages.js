@@ -1,6 +1,6 @@
 // صفحات الأعمال كلها
 import * as S from './store.js'; import * as T from './time.js'; import * as A from './acts.js'; import { MONTHS } from '../data/events.js'; import { BOOKS } from '../data/books.js';
-import { esc, $, $$, ico, star, pinIco, frame, scene, arch, head, ring, toast, sheet, confirmBox, askNumber, kh } from './ui.js';
+import { esc, $, $$, ico, star, pinIco, frame, scene, arch, head, ring, toast, sheet, confirmBox, askNumber, askCount, kh } from './ui.js';
 const { ar, N, add: plus } = T;
 export const BOX = {};                                           // مربعات تجي من ملفات ثانية (القضاء)
 export const H = {};                                             // الأفعال: data-do
@@ -44,16 +44,16 @@ const ctx = e => { const { id, day, sl, p, g } = e.dataset, a = A.act(id); retur
 H.tick = e => { const { a, c, s } = ctx(e), was = s.d ?? s.v; const on = s.tally || s.month ? !s.ok : !s.ok; if (s.month && s.n > 1) S.addCount(c.day, s.key, on ? s.n - s.v : -s.d); else S.setCount(c.day, s.key, on ? s.tally || s.free ? 1 : s.n : 0); buzz(12); if (was > 1 && !on) toast('انمسح', 'تراجع', () => S.setCount(c.day, s.key, was)); };
 // بعد ما يخلص العدد ما يزيد بالضغط. الي عدده بالشهر أو بدون عدد يكمل يزيد
 H.inc = e => { const { c, s } = ctx(e); if (s.ok && !s.free && !s.month) return; S.addCount(c.day, s.key, 1); buzz(A.state(A.act(e.dataset.id), c.day, c).ok && !s.ok ? [18, 50, 30] : 8); };
-H.dec = e => { const { c, s } = ctx(e); if ((s.d ?? s.v) > 0) { S.addCount(c.day, s.key, -1); buzz(8); } };
+H.dec = e => { const { a, c, s } = ctx(e); if (s.v > 0) { if (s.month) A.setMonth(a, c.day, s.v - 1); else S.addCount(c.day, s.key, -1); buzz(8); } };
 H.num = async e => {
-  const { a, c, s } = ctx(e), cur = s.d ?? s.v, P = a.parts && seg(a, s.v); const v = s.month ? await askNumber('جم مرة قلته هاليوم؟', `${esc(a.t)}. الرقم الي تكتبه يصير مجموع اليوم.`, cur || '') : await askNumber('جم وصلت؟', `${esc(P ? P.t : a.t)}${s.free ? '' : `، من ${N(P ? P.n : s.n)}`}`, (P ? P.v : cur) || '');
-  if (v === undefined) return; S.setCount(c.day, s.key, P ? P.o + Math.min(P.n, v) : v); if (e.dataset.nx && !s.ok && !s.free && A.state(a, c.day, c).ok) { buzz([18, 50, 30]); nextUp(a, c); }
+  const { a, c, s } = ctx(e), P = a.parts && seg(a, s.v), v = await askCount(P ? P.t : a.t, P ? P.v : s.v, { of: s.free ? 'مرة' : `من ${N(P ? P.n : s.n)}${s.month ? ' هالشهر' : ''}`, max: P?.n });
+  if (v === undefined) return; if (s.month) A.setMonth(a, c.day, v); else S.setCount(c.day, s.key, P ? P.o + v : v); if (e.dataset.nx && !s.ok && !s.free && A.state(a, c.day, c).ok) { buzz([18, 50, 30]); nextUp(a, c); }
 };
-// العداد نفسه بكل مكان: زر كبير يزيد واحد، وفوقه «اكتب العدد» و«−١». الي له أقسام (تسبيح الزهراء) يعد القسم الي واصل له
+// العداد نفسه بكل مكان: زر كبير يزيد واحد، وفوقه «عدّل الرقم» و«−١». الي له أقسام (تسبيح الزهراء) يعد القسم الي واصل له
 const seg = (a, v) => { let o = 0, r; for (const [t, n] of a.parts) { r = { t, n, o, v: Math.min(n, v - o) }; if (v < o + n) break; o += n; } return r; };
 const pad = (a, s, d, { inc = 'inc', first = '', nx = '', tag = '' } = {}) => {
   const P = a.parts && seg(a, s.v), v = P ? P.v : s.v, n = P ? P.n : s.n, ok = s.ok && !s.free;
-  return `<div class="cnt"><div>${ok ? '' : first}<button data-do="num" ${nx} ${d}>${s.month ? 'اكتب عدد اليوم' : 'اكتب العدد'}</button><button class="mn" data-do="dec" ${d} ${(s.d ?? s.v) > 0 ? '' : 'disabled'} aria-label="نقّص واحد">−١</button></div><button class="cnx ${ok ? 'ok' : ''}" data-do="${inc}" ${d} aria-label="زيد واحد" style="--v:${n ? Math.min(100, v / n * 100) : 0}%"><b>${N(v)}</b><span>${s.free ? 'مرة' : `من ${N(n)}${s.month ? ' هالشهر' : ''}`}${tag ? '، ' + tag : ''}${ok ? ' ✓' : ''}</span></button></div>`;
+  return `<div class="cnt"><div>${ok ? '' : first}<button data-do="num" ${nx} ${d}>عدّل الرقم</button><button class="mn" data-do="dec" ${d} ${s.v > 0 ? '' : 'disabled'} aria-label="نقّص واحد">−١</button></div><button class="cnx ${ok ? 'ok' : ''}" data-do="${inc}" ${d} aria-label="زيد واحد" style="--v:${n ? Math.min(100, v / n * 100) : 0}%"><b>${N(v)}</b><span>${s.free ? 'مرة' : `من ${N(n)}${s.month ? ' هالشهر' : ''}`}${tag ? '، ' + tag : ''}${ok ? ' ✓' : ''}</span></button></div>`;
 };
 H.pin = e => { const id = e.dataset.id, on = !A.pinned(id); A.pin(id, on); toast(on ? 'ثبتّه، يطلع لك أول' : 'شلت التثبيت'); };
 H.start = () => go('/start');
@@ -143,12 +143,12 @@ const cntBtn = a => { if (!hund(a).length) return ''; const s = tally(a), n = s.
 const nextBtn = a => { const x = a.nx && A.act(a.nx); return x ? `<button class="ob" data-go="/act/${x.id}">${esc(x.t)}</button>` : ''; };
 export function countPage(id) {
   const a = A.act(id), H = a ? hund(a) : []; if (!H.length) return actPage(id, {}); let s = tally(a); if (s.v.every(v => v >= 100)) S.set('l/cn/' + id, s = { d: s.d, i: 0, v: a.cn.map(() => 0) });
-  const v = s.v[s.i]; return { nav: -1, html: top(a.t) + `<div class="ct cnp"><div class="sg">${a.cn.map((t, i) => `<button class="${i === s.i ? 'on' : ''}" data-do="cntAt" data-id="${id}" data-i="${i}" aria-pressed="${i === s.i}">${t}${s.v[i] ? ` ${s.v[i] >= 100 ? '✓' : ar(s.v[i])}` : ''}</button>`).join('')}</div><div class="cd dk">${frame}${sizer()}<p>${esc(H[s.i][1])}</p></div></div><div class="cnt"><div><button data-do="cntSet" data-id="${id}">اكتب العدد</button><button class="mn" data-do="cntSet" data-n="-1" data-id="${id}" ${v ? '' : 'disabled'} aria-label="نقّص واحد">−١</button></div><button class="cnx" data-do="cnt" data-id="${id}" aria-label="زيد واحد" style="--v:${Math.min(100, v)}%"><b>${ar(v)}</b><span>من ١٠٠</span></button></div>` };
+  const v = s.v[s.i]; return { nav: -1, html: top(a.t) + `<div class="ct cnp"><div class="sg">${a.cn.map((t, i) => `<button class="${i === s.i ? 'on' : ''}" data-do="cntAt" data-id="${id}" data-i="${i}" aria-pressed="${i === s.i}">${t}${s.v[i] ? ` ${s.v[i] >= 100 ? '✓' : ar(s.v[i])}` : ''}</button>`).join('')}</div><div class="cd dk">${frame}${sizer()}<p>${esc(H[s.i][1])}</p></div></div><div class="cnt"><div><button data-do="cntSet" data-id="${id}">عدّل الرقم</button><button class="mn" data-do="cntSet" data-n="-1" data-id="${id}" ${v ? '' : 'disabled'} aria-label="نقّص واحد">−١</button></div><button class="cnx" data-do="cnt" data-id="${id}" aria-label="زيد واحد" style="--v:${Math.min(100, v)}%"><b>${ar(v)}</b><span>من ١٠٠</span></button></div>` };
 }
 H.cntAt = e => { const a = A.act(e.dataset.id); S.set('l/cn/' + a.id, { ...tally(a), i: +e.dataset.i }); redraw(); scrollTo(0, 0); };
 H.cnt = e => { const a = A.act(e.dataset.id), s = tally(a); if (s.v[s.i] < 100) reach(a, s, s.v[s.i] + 1); };
 // يكتب العدد الي واصل له، أو ينقص واحد
-H.cntSet = async e => { const a = A.act(e.dataset.id), s = tally(a), was = s.v[s.i]; if (e.dataset.n) return reach(a, s, Math.max(0, was - 1)); const v = await askNumber('جم وصلت؟', `${a.cn[s.i]}، من ٠ إلى ١٠٠`, was || ''); if (v !== undefined) reach(a, s, Math.min(100, v)); };
+H.cntSet = async e => { const a = A.act(e.dataset.id), s = tally(a), was = s.v[s.i]; if (e.dataset.n) return reach(a, s, Math.max(0, was - 1)); const v = await askCount(a.cn[s.i], was, { of: 'من ١٠٠', max: 100 }); if (v !== undefined) reach(a, s, v); };
 function reach(a, s, n) {
   const v = [...s.v]; v[s.i] = n; const nx = v.findIndex(x => x < 100), full = n >= 100; S.set('l/cn/' + a.id, { d: s.d, i: full && nx >= 0 ? nx : s.i, v }); buzz(full ? [30, 60, 40] : 8);
   if (!full) return redraw(); if (nx >= 0) { toast(`خلصت ${a.cn[s.i]}، الحين ${a.cn[nx]}`); redraw(); return scrollTo(0, 0); }
