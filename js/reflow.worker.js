@@ -10,7 +10,9 @@ function run({ key, g, W, H }) {
   C.delete(key); C.set(key, { R, c, g, W, H }); while (C.size > KEEP) C.delete(C.keys().next().value);
   let x0 = W, x1 = 0, y0 = H, y1 = 0; for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) if (ink[i] && c.area[c.lab[i]] > 5) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   const T = R.lines.length ? { L: Math.min(...R.lines.map(l => Math.min(...l.pcs.map(p => p.x)))), R: Math.max(...R.lines.map(l => Math.max(...l.pcs.map(p => p.x + p.bw)))), T: R.lines[0].top, B: R.lines.at(-1).bot } : null, head = R.skip?.filter(l => l.b < H * .2) || [];
-  return { W, H, k: k0, ok, framed: R.A.framed, A: { L: R.A.L, R: R.A.R, T: R.A.T, B: R.A.B }, text: T, ink: x1 > x0 ? { L: x0, R: x1 + 1, T: y0, B: y1 + 1 } : { L: 0, R: W, T: 0, B: H }, head: head.length ? Math.min(...head.map(l => l.top)) : null, box: P.map(p => [p.x, p.y, p.bw, p.bh, p.y + p.up, p.k]) };
+  // at: مكان القطعة بترتيب القراءة (سطرها، ووين هي منه)، عشان الرجوع يوقف على نفس الكلمة
+  const L = new Map(R.lines.map((l, i, a) => [l.pcs[0].k, [l, i < a.length - 1 ? a[i + 1].b - l.b : 75]])), at = p => { const q = L.get(p.k); if (!q) return p.y + p.up; const [l, d] = q; return l.b + Math.max(0, Math.min(1, (l.x1 - (p.a + p.z) / 2) / Math.max(1, l.x1 - l.x0))) * d * .9; };
+  return { W, H, k: k0, ok, framed: R.A.framed, A: { L: R.A.L, R: R.A.R, T: R.A.T, B: R.A.B }, text: T, ink: x1 > x0 ? { L: x0, R: x1 + 1, T: y0, B: y1 + 1 } : { L: 0, R: W, T: 0, B: H }, head: head.length ? Math.min(...head.map(l => l.top)) : null, box: P.map(p => [p.x, p.y, p.bw, p.bh, p.y + p.up, p.k, at(p)]) };
 }
 function flow({ key, width, scale }) {
   const E = C.get(key); if (!E) return null; const { R, c, g, W } = E, L = layout(R, width, scale), w = Math.ceil(L.width), h = Math.ceil(L.height), o = new Uint8Array(w * h).fill(255), on = new Uint8Array(c.n + 1), box = []; let line = -1, last = null;
@@ -25,7 +27,7 @@ function flow({ key, width, scale }) {
 // الصفحة بكلامها بس، بدون بقايا الإطار (حق التليفون)
 function clean({ key }) {
   const E = C.get(key); if (!E) return null; const { R, c, g, W, H } = E, o = new Uint8Array(W * H).fill(255), on = new Uint8Array(c.n + 1); for (const l of [...R.lines, ...(R.skip || [])]) for (const p of l.pcs) for (const q of p.ids) on[q] = 1;
-  for (const r of R.rules || []) for (let y = Math.max(0, Math.round(r.y) - 8), e = Math.min(H, Math.round(r.y) + 8); y < e; y++) for (let x = r.x0; x < r.x1; x++) { const l = c.lab[y * W + x]; if (l && !R.A.fr[l]) on[l] = 1; }
+  for (const r of R.rules || []) for (let y = Math.max(0, r.a - 2), e = Math.min(H, r.b + 2); y < e; y++) for (let x = r.x0; x < r.x1; x++) { const l = c.lab[y * W + x]; if (l && !R.A.fr[l]) on[l] = 1; }
   for (let i = W; i < o.length - W; i++) { const l = c.lab[i]; if (l ? on[l] : g[i] <= 236 && (on[c.lab[i - 1]] || on[c.lab[i + 1]] || on[c.lab[i - W]] || on[c.lab[i + W]])) o[i] = g[i]; } return { g: o, W, H };
 }
 onmessage = ({ data: d }) => { let r = null, e = null; try { r = { run, flow, clean }[d.do](d); } catch (x) { e = String(x.stack || x); } postMessage({ id: d.id, r, e }, r?.g ? [r.g.buffer] : []); };

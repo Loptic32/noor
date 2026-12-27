@@ -161,3 +161,4 @@ body:has(.rd) #toast{bottom:calc(196px + env(safe-area-inset-bottom))}body:has(.
 .fl .two:not(:first-child){margin-top:15px}.sheet h3+.ch{margin-top:8px}.sheet .big::placeholder{font-size:18px;font-weight:500;color:var(--mu);opacity:.8}.sheet .big{min-height:70px}.qyr{display:grid;place-items:center;background:none;border:1.500px solid var(--hr)}
 .cf .ed .rw:first-of-type{margin-top:4px}.cf .ed p{margin-top:10px}@media (max-width:759px){.cf .ed{order:2}}
 .fl>.two:first-child .lb{margin-top:0}.qpc h3+.qdt{margin-top:8px}
+@media (min-width:700px){.pdr>.pd,.pdr>.pdd{flex:1 1 0;min-height:76px}.pdr>.pdd{font-size:22px;background:var(--p);color:var(--on,#fff)}}

@@ -28,9 +28,9 @@ export class Strip {
     ld.classList.remove('on'); this.run++; const x = v.scrollLeft; this.clear(); rd.zoom = z; v.classList.toggle('zm', z > 1.01); c.y = p === 1 ? TOP : Math.round(Math.min(FAR, (p - 1) * (Math.max(c.h, v.clientHeight * .7) * 1.15 + GAP))) + 600; this.put(c); this.cell = c; Object.assign(rd, this.face(c)); v.scrollLeft = z > 1.01 ? x : 0; v.scrollTop = (c.y + this.off(c, f)) * z; rd.at = f; rd.at0 = v.scrollTop; rd.seen(p); rd.save(); this.fill();
   }
   face(c) { return { r: c.r, boxes: c.boxes, sc: c.sc, flow: c.flow, crp: c.crp, bw: c.bw, host: c.host }; }
-  off(c, f) { const { an } = c.r; if (!f) return -TOP; const y = f * an.H; if (f < 0) return y * c.sc; if (c.flow) { const i = an.box.findIndex(b => b[4] >= y - 2); return i > 0 ? c.boxes[i].b - 66 * c.sc : -TOP; } return (y - c.crp.T) * c.sc; }
+  off(c, f) { const { an } = c.r; if (!f) return -TOP; const y = f * an.H; if (f < 0) return y * c.sc; if (c.flow) { const i = an.box.findIndex(b => b[6] >= y - 1); return i > 0 ? c.boxes[i].b - 66 * c.sc : -TOP; } return (y - c.crp.T) * c.sc; }
   // المكان الحين: الصفحة الي تقراها، ووين واصل أعلى الشاشة منها (ناقص يعني للحين تبين الي قبلها)
-  pos() { const { rd } = this, c = this.cell; if (rd.at != null || !c) return { p: rd.p, f: rd.at || 0 }; const y = this.v.scrollTop / rd.zoom - c.y, H = c.r.an.H; let f; if (y < 0) f = y > -TOP - 4 ? 0 : y / (c.sc * H); else if (c.flow) { const b = c.boxes.find(b => b.b - 20 * c.sc > y); f = b ? c.r.an.box[b.i][4] / H : 0; } else f = (y / c.sc + c.crp.T) / H; return { p: c.p, f: +f.toFixed(4) }; }
+  pos() { const { rd } = this, c = this.cell; if (rd.at != null || !c) return { p: rd.p, f: rd.at || 0 }; const y = this.v.scrollTop / rd.zoom - c.y, H = c.r.an.H; let f; if (y < 0) f = y > -TOP - 4 ? 0 : y / (c.sc * H); else if (c.flow) { const b = c.boxes.find(b => b.b - 20 * c.sc > y); f = b ? c.r.an.box[b.i][6] / H : 0; } else f = (y / c.sc + c.crp.T) / H; return { p: c.p, f: +f.toFixed(4) }; }
   at(el) { const h = el.closest?.('.pgc'); return this.L.find(c => c.host === h && !c.bad); }
 
   // ---------- وهو نازل
