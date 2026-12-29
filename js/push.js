@@ -34,29 +34,52 @@ export function plan(span = 31) {
   return out.sort((x, y) => x.due - y.due).slice(0, 700);
 }
 // يرسلها أي جهاز يتحدث، حتى الي ما يوصله تنبيه، فالي ينقرا بالآيباد ما ينبه له التليفون
-let sent = null; export async function send() { if (!inside()) return; let rows = plan(), k = JSON.stringify(rows); while (new Blob([k]).size > 39e4) { rows = rows.slice(0, -50); k = JSON.stringify(rows); } if (k === sent || sent === null && !rows.length && !S.list('rem/').length) return; try { await Y.bell({ rows }); sent = k; } catch (e) { console.warn('plan', e); } }
+let sent = null; export async function send() { if (!inside()) return; let rows = plan(), k = JSON.stringify(rows); while (new Blob([k]).size > 39e4) { rows = rows.slice(0, -50); k = JSON.stringify(rows); } if (k === sent || sent === null && !rows.length && !S.list('rem/').length) return; try { await Y.bell({ rows }); sent = k; S.set('l/due', rows.slice(0, 80).map(x => [x.id, x.due])); } catch (e) { console.warn('plan', e); } }
 
 // ---------- هالجهاز
 // l/bell: يبيها شغالة بهالجهاز، وما تنشال إلا إذا سكرها هو بنفسه. l/push: عنوان الجهاز المسجل بالمخزن
 // الإذن يقدر يسحبه الجهاز أو المتصفح بأي وقت (وأحياناً لحظة ويرجع)، فما نسكرها عنه: ننتظر الإذن يرجع ونسجله من يديد
 export const state = () => !S.get('l/bell') ? 'off' : can() && Notification.permission === 'granted' ? 'on' : 'no';
 const raw = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
-async function join(hello, again) {
+let code = 0; async function join(hello, again) {   // code: رد خدمة التنبيه على تنبيه التجربة (٢٠١ يعني استلمته)
+ 
   const k = raw((await Y.bell()).key), pm = (await navigator.serviceWorker.ready).pushManager; let s = await pm.getSubscription(); const old = s?.options?.applicationServerKey && new Uint8Array(s.options.applicationServerKey);
   if (s && again || old && (old.length !== k.length || old.some((x, i) => x !== k[i]))) { await s.unsubscribe(); s = null; } s ||= await pm.subscribe({ userVisibleOnly: true, applicationServerKey: k });
-  const j = s.toJSON(), r = await Y.bell({ sub: { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }, had: !again && S.get('l/push') === j.endpoint ? 1 : undefined, ...(hello && { hello: { title: 'نور', body: 'اشتغلت التنبيهات بهالجهاز.', url: '/set' } }) }); if (r.lost) return join(hello, 1); S.set('l/push', j.endpoint); S.set('l/pushAt', Date.now());   // lost: كان مسجل وخدمة التنبيه لغته، فناخذ عنوان يديد
+  const j = s.toJSON(), r = await Y.bell({ sub: { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }, had: !again && S.get('l/push') === j.endpoint ? 1 : undefined, ...(hello && { hello: { title: 'نور', body: 'اشتغلت التنبيهات بهالجهاز.', url: '/set' } }) }); if (r.lost) { log('L'); return join(hello, 1); } if (hello) code = r.sent; S.set('l/push', j.endpoint); S.set('l/pushAt', Date.now());   // lost: كان مسجل وخدمة التنبيه لغته، فناخذ عنوان يديد
 }
-export async function enable() { if (await Notification.requestPermission() !== 'granted') return 'denied'; await join(1); S.set('l/bell', 1); sent = null; await send(); return 'ok'; }
+export async function enable() { if (await Notification.requestPermission() !== 'granted') return 'denied'; const t0 = Date.now(); await join(1); S.set('l/bell', 1); prove(t0); sent = null; await send(); return 'ok'; }
 export async function disable(out) { const e = S.get('l/push'); S.del('l/push'); if (!out) S.del('l/bell');   // out: طلع من حسابه، فترجع لمن يدخل
   try { if (e) await Y.bell({ off: e }); await (await (await navigator.serviceWorker.ready).pushManager.getSubscription())?.unsubscribe(); } catch (x) { console.warn(x); } }
-// مع كل مزامنة: إذا المتصفح بدل عنوانه نسجله، ومرتين باليوم نتأكد إن المخزن للحين يعرفه. وإذا الجهاز مانعها نقول له مرة باليوم
+// مع كل مزامنة: إذا المتصفح بدل عنوانه نسجله، وكل ساعة (والبرنامج مفتوح) نتأكد إن المخزن للحين يعرفه. وإذا الجهاز مانعها نقول له مرة باليوم
 let bad = 0; async function check() {
-  const st = state(); if (st === 'off' || !can() || !inside() || Date.now() < bad) return;
-  if (st === 'no') { if (Date.now() - S.get('l/told', 0) > 864e5 && document.visibilityState === 'visible') { S.set('l/told', Date.now()); toast('الجهاز سكّر التنبيهات', 'شغّلها', () => start()); } return; }
-  try { const s = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); if (!s || s.endpoint !== S.get('l/push') || Date.now() - S.get('l/pushAt', 0) > 432e5) await join(); } catch (e) { console.warn(e); bad = Date.now() + 3e5; }
+  const st = state(); if (st === 'off' || !can() || !inside()) return; missed(); if (Date.now() < bad) return;
+  if (st === 'no') { log('P-' + Notification.permission); if (Date.now() - S.get('l/told', 0) > 864e5 && document.visibilityState === 'visible') { S.set('l/told', Date.now()); toast('الجهاز سكّر التنبيهات', 'شغّلها', () => start()); } return; }
+  try { const s = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); if (!s && S.get('l/push')) log('N'); if (!s || s.endpoint !== S.get('l/push') || Date.now() - S.get('l/pushAt', 0) > 36e5) await join(); } catch (e) { console.warn(e); log('F-' + (e.status || e.name)); bad = Date.now() + 3e5; }
 }
+// تنبيه التجربة: ننتظر عامل الخدمة يقول وصله (l/got). 1 وصل، 0 وصل والجهاز رفض يطلعه، -1 ما وصل، وفاضي ما انجرب
+export const works = () => { const g = S.get('l/got'), p = S.get('l/proof'), m = S.get('l/miss', 0); if (m && !(g?.at >= m)) return -1; return g && (!p || g.at >= p.t0) ? g.e ? 0 : 1 : p?.ok; };
+export const last = () => { const g = S.get('l/got'); if (!g || g.e) return ''; const d = new Date(g.at), n = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(g.at).setHours(0, 0, 0, 0)) / 864e5); return `${n < 1 ? 'اليوم' : n === 1 ? 'أمس' : `قبل ${dys(n)}`} ${clk(d)}`; };
+// سجل صغير بالجهاز نفسه، يطلع بصفحة الحل عشان نعرف وين وقف: W وصل، M فات وقته وما وصل، P الجهاز سحب الإذن، N المتصفح شال التسجيل، L خدمة التنبيه لغته، F ما قدر يسجل
+const log = (c, at = Date.now()) => { const L = S.get('l/log', []); if (L.at(-1)?.[1] !== c || at - L.at(-1)[0] > 36e5) S.set('l/log', [...L, [at, c]].slice(-16)); };
+const diary = () => [...S.get('l/log', []), ...(S.get('l/got')?.L || []).map(t => [t, 'W'])].sort((a, b) => a[0] - b[0]).slice(-10).map(([t, c]) => { const d = new Date(t), z = n => String(n).padStart(2, '0'); return `${z(d.getDate())}/${z(d.getMonth() + 1)} ${z(d.getHours())}:${z(d.getMinutes())} ${esc(c)}`; }).join('<br>');
+// موعد فات من ٥ دقايق وما وصل لهالجهاز، والعمل للحين ما انقرا
+function missed() {
+  const L = S.get('l/got')?.L || [], from = Math.max(S.get('l/miss', 0), S.get('l/proof')?.t0 || 0); for (const [id, due] of S.get('l/due', [])) {
+    if (due <= from || due > Date.now() - 3e5 || L.some(t => t > due - 6e4)) continue; const i = id.lastIndexOf('.'), a = A.act(id.slice(0, i)), r = get(id.slice(0, i)), k = a && r.on && hit(a, r, id.slice(i + 1), new Date(due)); if (k && !done(a, k)) { log('M', due); S.set('l/miss', due); }
+  }
+}
+let turn = 0; async function prove(t0) {
+  const me = ++turn; let g; for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 500)); if (me !== turn || state() !== 'on') return; g = S.get('l/got'); if (g?.at >= t0) break; g = null; }
+  const ok = !g ? -1 : g.e ? 0 : 1; S.set('l/miss', 0); S.set('l/proof', { ok, t0, code, e: g?.e }); redraw(); if (ok === 1) toast('وصل التنبيه لهالجهاز', 'ما شفته؟', () => help(1)); else toast('تنبيه التجربة ما وصل', 'شنو الحل', () => help());
+}
+const phone = navigator.standalone === undefined;
+export async function help(hid) {
+  const x = S.get('l/proof', {}), got = hid || x.ok === 0, li = L => L.map((t, i) => `${ar(i + 1)}. ${t}`).join('<br>'); if (await sheet(`<h3>${got ? 'التنبيه وصل، والجهاز ما طلّعه' : works() === 1 ? 'ما توصلك التنبيهات؟' : 'التنبيه انرسل، وما وصل لجهازك'}</h3><p>${!phone ? li(['الإعدادات، «الإشعارات»، «نور»: شغّل «السماح بالإشعارات» و«الأصوات».', 'سكّر «التركيز» و«عدم الإزعاج».', 'إذا ما ضبط: احذف نور من الشاشة، وضيفه مرة ثانية من سفاري.']) : got ? li(['إعدادات الجهاز، «الإشعارات»، «إشعارات التطبيقات»: شغّل نور، وشغّل كروم بعد.', 'سكّر «عدم الإزعاج» و«الأوضاع».', 'إعدادات كروم، «الإشعارات»: شغّل كل الي فيها.']) : li(['إعدادات الجهاز، «البطارية»، «حدود الاستخدام في الخلفية»: شيل كروم ونور من التطبيقات النايمة، وحطهم مع الي ما تنام أبداً.', 'إعدادات الجهاز، «التطبيقات»، «كروم»، «البطارية»: اختار «غير مقيد». ونفس الشي حق نور.', 'سكّر «توفير الطاقة»، والـ VPN أو مانع الإعلانات إذا عندك.', 'سكّر كروم ونور وافتحهم، وجرب مرة ثانية.'])}</p><p>الرمز حق المساعدة: <b dir="ltr">${got ? 'B' : 'A'}-${esc(x.code || 0)}${x.e ? ' ' + esc(x.e.slice(0, 60)) : ''}<br>${diary()}</b></p><div class="shr"><button class="go" data-v="1">جرّب مرة ثانية</button><button class="go soft" data-v="">تمام</button></div>`)) test();
+}
+export async function test() { toast('انرسل تنبيه تجربة، انتظر شوي'); const t0 = Date.now(); try { await join(1); await prove(t0); } catch (e) { console.warn(e); S.set('l/proof', { ok: -1, t0, code: e.name === 'Err' ? e.status : e.name }); redraw(); toast('ما قدر يسجل الجهاز', 'شنو الحل', () => help()); } }
+let redraw = () => {}; export const onProof = f => { redraw = f; };
 // الإذن مسكر من الجهاز نفسه، والبرنامج ما يقدر يفتحه
-const BLOCK = () => `<h3>الجهاز مانع التنبيهات</h3>${navigator.standalone === undefined ? '<p>اضغط ضغطة طويلة على أيقونة نور، وبعدها «معلومات التطبيق»، وبعدها «الإشعارات» وشغّلها. وإذا فاتح نور من المتصفح: من العلامة الي يم العنوان فوق، «الأذونات».</p><p>وبالسامسونج بعد: الإعدادات، البطارية، «حدود الاستخدام في الخلفية»، وحط نور والمتصفح مع «التطبيقات التي لا تدخل في وضع السكون أبداً».</p>' : '<p>افتح إعدادات الجهاز، «الإشعارات»، «نور»، وشغّل «السماح بالإشعارات».</p>'}<div class="shr"><button class="go" data-v="">تمام</button></div>`;
+const BLOCK = () => `<h3>الجهاز مانع التنبيهات</h3>${phone ? '<p>اضغط ضغطة طويلة على أيقونة نور، وبعدها «معلومات التطبيق»، وبعدها «الإشعارات» وشغّلها. وإذا فاتح نور من المتصفح: من العلامة الي يم العنوان فوق، «الأذونات».</p><p>وبالسامسونج بعد: الإعدادات، البطارية، «حدود الاستخدام في الخلفية»، وحط نور والمتصفح مع «التطبيقات التي لا تدخل في وضع السكون أبداً».</p>' : '<p>افتح إعدادات الجهاز، «الإشعارات»، «نور»، وشغّل «السماح بالإشعارات».</p>'}<div class="shr"><button class="go" data-v="">تمام</button></div>`;
 export async function start() {
   if (!inside()) { toast('سجل دخولك أول، وبعدها شغّل التنبيهات', 'الإعدادات', () => go('/set')); return false; } if (state() === 'on' && S.get('l/push')) return true;
   if (!can()) { await sheet(navigator.standalone === undefined ? '<h3>التنبيهات ما تشتغل هني</h3><p>هالمتصفح ما يدعمها. افتح نور من كروم وجرب.</p><div class="shr"><button class="go" data-v="">تمام</button></div>' : '<h3>أضف نور للشاشة الرئيسية أول</h3><p>بالآيباد والآيفون التنبيهات تشتغل من التطبيق المضاف بس: اضغط زر المشاركة بسفاري، واختار «إضافة إلى الشاشة الرئيسية»، وافتح نور من هناك.</p><div class="shr"><button class="go" data-v="">تمام</button></div>'); return false; }
