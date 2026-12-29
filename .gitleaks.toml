@@ -1,0 +1,8 @@
+# المفتاح اللي يبدي بـ sb_publishable_ عام ومقصود يكون بالكود. أي مفتاح ثاني ينمسك
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Supabase publishable key"
+regexTarget = "secret"
+regexes = ['''^sb_publishable_[A-Za-z0-9_-]+$''']
