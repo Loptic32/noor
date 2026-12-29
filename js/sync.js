@@ -49,11 +49,11 @@ async function run() {
       S.clean(rows); S.apply(r.rows, r.role === 'member'); S.set('l/cur', r.cur); if (r.members) S.set('l/members', r.members); more = r.more || S.dirty().some(x => own || !S.isOwners(x.k)) && rows.length === 400; if (rows.length && !r.more && S.dirty().length && rows.length < 400) more = false;
     }
     if (S.get('l/role') === 'owner') { ownPins(); privy(); } else books0(); await join(); seed();
-    last = Date.now(); say('ok'); plans?.(); uploadAll(); pull();
+    last = Date.now(); say('ok'); for (const f of plans) f(); uploadAll(); pull();
   } catch (e) { console.warn('sync', e); say(e.status === 401 ? 'out' : navigator.onLine ? 'err' : 'wait'); }
 }
 let tm = 0; const soon = (ms = 1500) => { clearTimeout(tm); tm = setTimeout(sync, ms); };
-let plans = null; export const setPlans = f => { plans = f; };
+const plans = []; export const setPlans = f => { plans.push(f); };   // تشتغل بعد كل مزامنة كاملة
 export const approve = async (uid, role) => { await call('/rest/v1/rpc/set_role', { body: { p_uid: uid, p_role: role } }); await sync(); };
 export const rpc = async (f, body) => (await call('/rest/v1/rpc/' + f, { body })).text();
 
@@ -74,6 +74,8 @@ const get = p => call('/storage/v1/object/authenticated/books/' + p, { method: '
 const SB = { put: (f, raw, sh) => call('/storage/v1/object/books/' + path(f, sh), { raw, headers: { 'content-type': 'application/pdf', 'x-upsert': 'true' } }), get: (f, sh) => get(path(f, sh)), drop: (f, sh) => drop(path(f, sh)), names: sh => inside(sh ? 'shared' : S.get('l/auth').id) };
 export const words = () => !!R2 && ready(), unlock = async w => (await (await r2('PUT', '/box', JSON.stringify(w), 'application/json')).json()).k;   // كلام الكتب
 export const bells = !!R2, bell = async b => (await r2(b ? 'PUT' : 'GET', '/push', b && JSON.stringify(b), 'application/json')).json();   // التنبيهات
+// النسخ الاحتياطية: قائمة أيامها، أو نسخة يوم، أو حفظ وحدة يديدة
+export const copies = async (day, blob) => { const r = await r2(blob ? 'PUT' : 'GET', '/bk' + (day ? '/' + day : ''), blob, 'application/octet-stream'); return day && !blob ? r.blob() : (await r.json()).days; };
 const r2 = async (method, p, raw, type = 'application/pdf') => { const r = await fetch(R2 + p, { method, headers: { authorization: 'Bearer ' + await token(), ...(raw && { 'content-type': type }) }, body: raw }); if (!r.ok) throw new Err((await r.json().catch(() => ({}))).error || String(r.status), r.status); return r; };
 const at = sh => sh ? '/s/' : '/f/', CF = { put: (f, raw, sh) => r2('PUT', at(sh) + f, raw), get: (f, sh) => r2('GET', at(sh) + f), drop: (f, sh) => r2('DELETE', at(sh) + f).catch(() => {}), names: async sh => new Set(Object.keys((await (await r2('GET', '/list')).json())[sh ? 'shared' : 'files'])) }, box = R2 ? CF : SB, from = b => R2 && b.r2 ? CF : SB;
 // السحابة تقبل ٥٠ ميجا بالملف، فالكتاب الأكبر يروح قطع (b.pn عددها) ويتجمع بالجهاز الثاني
