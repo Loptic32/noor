@@ -5,18 +5,18 @@ let redraw = () => {}; const now = () => new Date(), day = d => `${d.getFullYear
 // ---------- المحتوى
 // rows: كل الي عند الشخص مثل ما هو. own: أعمال صاحب البرنامج وترتيبه وتثبيته مثل ما يشوفها هو، حتى الي وصّلها للباجي (مكانها s/).
 // keep: كتبه وبداية الشهر، ما ترجع إلا إذا ما كانت موجودة أصلاً، لأنها مربوطة بملفات وبحسابات ثانية. وl/ حق الجهاز نفسه ما تدخل
-const OWN = /^(act|ord|pin)\//, KEEP = /^(mb|gv)\//, boss = () => S.get('l/role') !== 'member' && S.get('l/role') !== 'pending', mineKeys = () => new Set(S.all().filter(r => S.isOwners(r.k) && OWN.test(r.k.slice(2))).map(r => r.k.slice(2)));
+const OWN = /^(act|ord|pin)\//, KEEP = /^(mb|gv)\//, SECRET = /^key\//, boss = () => S.get('l/role') !== 'member' && S.get('l/role') !== 'pending', mineKeys = () => new Set(S.all().filter(r => S.isOwners(r.k) && OWN.test(r.k.slice(2))).map(r => r.k.slice(2)));
 export function snap() {
   const o = { app: 'noor', v: 1, at: Date.now(), u: S.get('l/uid') || '', rows: {}, own: {}, mine: [], keep: {} };
-  for (const { k, v } of S.all()) { if (v == null || S.isLocal(k)) continue; if (S.isOwners(k)) { if (boss() && k.startsWith('s/') && !OWN.test(k.slice(2)) && !/^s\/(lib|book)\//.test(k)) o.keep[k] = v; } else (KEEP.test(k) ? o.keep : o.rows)[k] = v; }
+  for (const { k, v } of S.all()) { if (v == null || S.isLocal(k) || SECRET.test(k)) continue; if (S.isOwners(k)) { if (boss() && k.startsWith('s/') && !OWN.test(k.slice(2)) && !/^s\/(lib|book)\//.test(k)) o.keep[k] = v; } else (KEEP.test(k) ? o.keep : o.rows)[k] = v; }
   if (boss()) for (const k of mineKeys()) { const v = A.own(k); if (v != null) o.own[k] = v; if (S.get('o/' + k)?.own) o.mine.push(k); } return o;
 }
 // السحابة تغير ترتيب الخانات، فنقارن المحتوى نفسه
 const norm = v => JSON.stringify(v ?? null, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort((a, b) => a[0] < b[0] ? -1 : 1)) : x), same = (a, b) => norm(a) === norm(b);
 // يرجع كل شي مثل ما كان: الي تغير يتعدل، والي انضاف بعدها ينشال، والي انمسح يرجع. والباجين ما يوصلهم شي
 export function put(o) {
-  for (const { k, v } of S.all()) if (v != null && !S.isLocal(k) && !S.isOwners(k) && !KEEP.test(k) && !(k in o.rows)) S.del(k);
-  for (const k in o.rows) if (!S.isLocal(k) && !S.isOwners(k) && !KEEP.test(k) && !same(S.get(k), o.rows[k])) S.set(k, o.rows[k]);
+  for (const { k, v } of S.all()) if (v != null && !S.isLocal(k) && !S.isOwners(k) && !KEEP.test(k) && !SECRET.test(k) && !(k in o.rows)) S.del(k);
+  for (const k in o.rows) if (!S.isLocal(k) && !S.isOwners(k) && !KEEP.test(k) && !SECRET.test(k) && !same(S.get(k), o.rows[k])) S.set(k, o.rows[k]);
   if (boss()) for (const k of new Set([...mineKeys(), ...Object.keys(o.own)])) { if (!OWN.test(k)) continue; const v = o.own[k] ?? null, s = S.get('s/' + k); if (!same(A.own(k), v)) A.setOwn(k, same(s, v) ? s ?? null : v); const d = S.get('o/' + k); if (d && !d.own && o.mine.includes(k)) S.set('o/' + k, { ...d, own: 1 }); }
   for (const k in o.keep) if (!S.rec(k) && (KEEP.test(k) || boss() && k.startsWith('s/'))) S.set(k, o.keep[k]);
 }

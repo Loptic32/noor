@@ -33,8 +33,16 @@ export function plan(span = 31) {
   }
   return out.sort((x, y) => x.due - y.due).slice(0, 700);
 }
+// ---------- القفل: اسم العمل وكلامه ورابطه ينقفلون هني (AES-GCM)، والمخزن يعرف الوقت بس.
+// المفتاح key/bell حق الشخص، ينتقل بين أجهزته مع المزامنة (Supabase)، وما يروح للمخزن ولا يدخل بالنسخة الاحتياطية
+const b64 = u => btoa(String.fromCharCode(...u)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+export async function lockRows(rows) {
+  let k = S.get('key/bell'); if (!k) S.set('key/bell', k = b64(crypto.getRandomValues(new Uint8Array(32)))); const key = await crypto.subtle.importKey('raw', raw(k), 'AES-GCM', false, ['encrypt']);
+  return Promise.all(rows.map(async ({ due, ...x }) => { const iv = crypto.getRandomValues(new Uint8Array(12)), c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(x)))), a = new Uint8Array(12 + c.length); a.set(iv); a.set(c, 12); return { due, c: b64(a) }; }));
+}
+let locks = null; const canLock = async () => locks ??= !!(await Y.bell()).c;   // المخزن القديم ما يعرف القفل
 // يرسلها أي جهاز يتحدث، حتى الي ما يوصله تنبيه، فالي ينقرا بالآيباد ما ينبه له التليفون
-let sent = null; export async function send() { if (!inside()) return; let rows = plan(), k = JSON.stringify(rows); while (new Blob([k]).size > 39e4) { rows = rows.slice(0, -50); k = JSON.stringify(rows); } if (k === sent || sent === null && !rows.length && !S.list('rem/').length) return; try { await Y.bell({ rows }); sent = k; S.set('l/due', rows.slice(0, 80).map(x => [x.id, x.due])); } catch (e) { console.warn('plan', e); } }
+let sent = null; export async function send() { if (!inside()) return; let rows = plan(), k = JSON.stringify(rows); while (new Blob([k]).size > 39e4) { rows = rows.slice(0, -50); k = JSON.stringify(rows); } const kk = k + (S.get('key/bell') || ''); if (kk === sent || sent === null && !rows.length && !S.list('rem/').length) return; try { let out = await canLock() ? await lockRows(rows) : rows; while (JSON.stringify(out).length > 39e4) out = out.slice(0, -50); await Y.bell({ rows: out }); sent = k + (S.get('key/bell') || ''); S.set('l/due', rows.slice(0, 80).map(x => [x.id, x.due])); } catch (e) { console.warn('plan', e); } }
 
 // ---------- هالجهاز
 // l/bell: يبيها شغالة بهالجهاز، وما تنشال إلا إذا سكرها هو بنفسه. l/push: عنوان الجهاز المسجل بالمخزن

@@ -23,6 +23,7 @@ jobs:
       - run: node test/reflow.test.mjs
       - run: cd .. && npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1.63.0 && npx playwright install --with-deps chromium
       - run: node test/update.test.mjs
+      - run: node test/bell.test.mjs
   secrets:
     name: المفاتيح السرية
     runs-on: ubuntu-latest
